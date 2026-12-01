@@ -1,66 +1,42 @@
-import { useState } from "react";
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@/components/ui/sidebar";
-import { Separator } from "@/components/ui/separator";
-import AppSidebar from "@/components/AppSidebar";
-import type { Page } from "@/types/workflow";
+import { Navigate, Route, Routes } from "react-router";
 
-const pages: Record<Page, { description: string; empty: string }> = {
-  Dashboard: {
-    description: "Overview of your workspace.",
-    empty: "Your workspace is ready.",
-  },
-  Workflows: {
-    description: "Manage your workflows.",
-    empty: "No workflows yet.",
-  },
-  Jobs: {
-    description: "Manage workflow tasks.",
-    empty: "No jobs yet.",
-  },
-  Runs: {
-    description: "View execution history.",
-    empty: "No runs yet.",
-  },
-  Settings: {
-    description: "Configure your workspace.",
-    empty: "Settings will be available here.",
-  },
-};
+import AppLayout from "@/components/AppLayout";
+
+import Workflows from "@/pages/Workflows";
+import WorkflowCreate from "@/pages/WorkflowCreate";
+import WorkflowDetails from "@/pages/WorkflowDetails";
+import Jobs from "@/pages/Jobs";
+import Scripts from "@/pages/Scripts";
+import Runs from "@/pages/Runs";
+import NotFound from "@/pages/NotFound";
 
 export default function App() {
-  const [currentPage, setCurrentPage] = useState<Page>("Dashboard");
-  const page = pages[currentPage];
-
   return (
-    <SidebarProvider>
-      <AppSidebar
-        currentPage={currentPage}
-        onNavigate={setCurrentPage}
-      />
+    <Routes>
+      <Route element={<AppLayout />}>
+        <Route
+          index
+          element={<Navigate to="/workflows" replace />}
+        />
 
-      <SidebarInset>
-        <header className="flex h-16 items-center gap-3 border-b px-6">
-          <SidebarTrigger />
-          <Separator orientation="vertical" className="h-6" />
+        <Route path="workflows" element={<Workflows />} />
 
-          <div>
-            <h1 className="text-lg font-semibold">{currentPage}</h1>
-            <p className="text-sm text-muted-foreground">
-              {page.description}
-            </p>
-          </div>
-        </header>
+        <Route
+          path="workflows/new"
+          element={<WorkflowCreate />}
+        />
 
-        <main className="p-6">
-          <section className="rounded-lg border border-dashed p-12 text-center">
-            <p className="text-muted-foreground">{page.empty}</p>
-          </section>
-        </main>
-      </SidebarInset>
-    </SidebarProvider>
+        <Route
+          path="workflows/:workflowId"
+          element={<WorkflowDetails />}
+        />
+
+        <Route path="jobs" element={<Jobs />} />
+        <Route path="scripts" element={<Scripts />} />
+        <Route path="runs" element={<Runs />} />
+
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
   );
 }

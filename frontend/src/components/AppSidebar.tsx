@@ -1,10 +1,11 @@
 import {
-  LayoutDashboard,
   Workflow,
   ListTodo,
+  FileCode,
   History,
-  Settings
 } from "lucide-react";
+
+import { NavLink, useLocation } from "react-router";
 
 import {
   Sidebar,
@@ -14,25 +15,19 @@ import {
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
-  SidebarMenuItem
+  SidebarMenuItem,
 } from "@/components/ui/sidebar";
 
-import type { Page } from "@/types/workflow";
+const navigation = [
+  { title: "Workflows", path: "/workflows", icon: Workflow },
+  { title: "Jobs", path: "/jobs", icon: ListTodo },
+  { title: "Scripts", path: "/scripts", icon: FileCode },
+  { title: "Runs", path: "/runs", icon: History },
+];
 
-const navItems = [
-  { title: "Dashboard", icon: LayoutDashboard },
-  { title: "Workflows", icon: Workflow },
-  { title: "Jobs", icon: ListTodo },
-  { title: "Runs", icon: History },
-  { title: "Settings", icon: Settings }
-] satisfies { title: Page; icon: React.ComponentType }[];
+export default function AppSidebar() {
+  const { pathname } = useLocation();
 
-interface SidebarProps {
-  currentPage: Page;
-  onNavigate: (page: Page) => void;
-}
-
-export default function AppSidebar({ currentPage, onNavigate }: SidebarProps) {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -40,6 +35,7 @@ export default function AppSidebar({ currentPage, onNavigate }: SidebarProps) {
           <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <Workflow className="size-5" />
           </div>
+
           <span className="text-base font-semibold tracking-tight group-data-[collapsible=icon]:hidden">
             Worchestra
           </span>
@@ -49,13 +45,17 @@ export default function AppSidebar({ currentPage, onNavigate }: SidebarProps) {
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupLabel>Workspace</SidebarGroupLabel>
+
           <SidebarMenu>
-            {navItems.map(({ title, icon: Icon }) => (
-              <SidebarMenuItem key={title}>
+            {navigation.map(({ title, path, icon: Icon }) => (
+              <SidebarMenuItem key={path}>
                 <SidebarMenuButton
-                  isActive={currentPage === title}
+                  isActive={
+                    pathname === path ||
+                    pathname.startsWith(`${path}/`)
+                  }
                   tooltip={title}
-                  onClick={() => onNavigate(title)}
+                  render={<NavLink to={path} />}
                 >
                   <Icon />
                   <span>{title}</span>
