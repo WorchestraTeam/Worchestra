@@ -3,8 +3,8 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from run.artifacts import publish_output_file
-from run.run_workspace import create_workspace
+from src.run.artifacts import publish_output_file
+from src.run.run_workspace import create_workspace
 
 
 class ArtifactTests(TestCase):
@@ -72,7 +72,7 @@ class ArtifactTests(TestCase):
             destination.write_bytes(b"partial")
             raise OSError("copy failed")
 
-        with patch("src.artifacts.copyfile", side_effect=fail_after_partial_write):
+        with patch("src.run.artifacts.copyfile", side_effect=fail_after_partial_write):
             with self.assertRaisesRegex(OSError, "copy failed"):
                 self.publish_report()
 

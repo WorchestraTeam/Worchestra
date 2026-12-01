@@ -1,12 +1,16 @@
 import json
 import subprocess
 import sys
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
+
+from src.run import run_job
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEMO_SCRIPT = PROJECT_ROOT / "examples" / "demo_job.py"
 DEMO_INPUT = PROJECT_ROOT / "examples" / "sales.csv"
 
@@ -29,25 +33,30 @@ class RunJobTests(TestCase):
         self.assertFalse(self.artifacts.exists())
 
     def test_demo_reads_csv_and_publishes_report(self):
-        result = self.run_job(DEMO_SCRIPT, "--input", DEMO_INPUT, "--output", "report.json")
+        result = self.run_job(
+            DEMO_SCRIPT, "--input", "sales", DEMO_INPUT,
+            "--value", "limit", "100", "--output", "report.json",
+        )
 
         self.assertEqual(result.returncode, 0, result.stderr)
         workspace = self.only_workspace()
         published = self.artifacts / workspace.name / "report.json"
         self.assertEqual(
             self.read_report(published),
-            {"order_count": 4, "total": 4400, "average_order": 1100},
+            {"order_count": 4, "total": 4400, "average_order": 1100, "limit": 100},
         )
-        self.assertEqual((workspace / "inputs" / "sales.csv").read_bytes(), DEMO_INPUT.read_bytes())
+        self.assertEqual((workspace / "inputs" / "0" / "sales.csv").read_bytes(), DEMO_INPUT.read_bytes())
         log = (workspace / "logs" / "execution.log").read_text(encoding="utf-8")
         self.assertIn("Processed 4 orders. Total: 4400.", log)
-        self.assertIn(f"Artifact: {published.relative_to(self.root)}", result.stdout)
+        self.assertIn(f"Artifact: {published}", result.stdout)
 
     def test_demo_uses_provided_csv_with_custom_name(self):
         custom_input = self.root / "custom orders.csv"
         custom_input.write_text("amount\n8\n12\n", encoding="utf-8")
 
-        result = self.run_job(DEMO_SCRIPT, "--input", custom_input, "--runs-dir", "custom runs")
+        result = self.run_job(
+            DEMO_SCRIPT, "--input", "sales", custom_input, runs_dir=self.root / "custom runs",
+        )
 
         self.assertEqual(result.returncode, 0, result.stderr)
         workspace, = (self.root / "custom runs").iterdir()
@@ -62,11 +71,27 @@ class RunJobTests(TestCase):
         self.assertFalse(self.runs.exists())
 
     def test_missing_input_is_reported_before_script_execution(self):
-        result = self.run_job(DEMO_SCRIPT, "--input", "missing.csv")
+        result = self.run_job(DEMO_SCRIPT, "--input", "sales", "missing.csv")
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("missing.csv", result.stderr)
         self.assertEqual(list((self.only_workspace() / "work").iterdir()), [])
+
+    def test_manifest_write_failure_prevents_script_start(self):
+        argv = ["run_job", str(DEMO_SCRIPT), "--runs-dir", str(self.runs)]
+        stderr = StringIO()
+        with (
+            patch.object(sys, "argv", argv),
+            patch.object(sys, "stderr", stderr),
+            patch.object(Path, "replace", side_effect=OSError("cannot write manifest")) as replace,
+            patch.object(run_job, "start_execution") as start_execution,
+        ):
+            result = run_job.main()
+
+        self.assertEqual(result, 1)
+        self.assertIn("cannot write manifest", stderr.getvalue())
+        replace.assert_called_once_with(self.only_workspace().resolve() / "meta" / "inputs.json")
+        start_execution.assert_not_called()
 
     def test_nonzero_script_exit_keeps_log_and_skips_publication(self):
         script = self.root / "fail.py"
@@ -96,10 +121,14 @@ class RunJobTests(TestCase):
         self.assertIn("missing.json", result.stderr)
         self.assertFalse(self.artifacts.exists())
 
-    def run_job(self, script, *args):
+    def run_job(self, script, *args, runs_dir=None):
         return subprocess.run(
-            [sys.executable, "-B", str(PROJECT_ROOT / "src" / "run_job.py"), str(script), *map(str, args)],
-            cwd=self.root,
+            [
+                sys.executable, "-B", "-m", "src.run.run_job", str(script),
+                "--runs-dir", str(self.runs if runs_dir is None else runs_dir),
+                *map(str, args),
+            ],
+            cwd=PROJECT_ROOT,
             capture_output=True,
             text=True,
             timeout=10,

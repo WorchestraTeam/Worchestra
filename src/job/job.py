@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from typing import List, Dict
-from common.artifact_spec import InputSpec, OutputSpec
+from src.common.artifact_spec import InputSpec, OutputSpec
 from src.workflow.parse_exception import ParseException
 
 @dataclass

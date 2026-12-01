@@ -1,7 +1,18 @@
+import json
 from hashlib import sha256
 from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
+
+
+def write_run_metadata(path: Path, data: dict[str, object]) -> None:
+    with TemporaryDirectory(dir=path.parent) as temporary_dir:
+        temporary_path = Path(temporary_dir) / path.name
+        temporary_path.write_text(
+            json.dumps(data, indent=2, allow_nan=False) + "\n",
+            encoding="utf-8",
+        )
+        temporary_path.replace(path)
 
 
 def create_workspace(runs_dir: Path, run_id: str) -> Path:
@@ -20,8 +31,14 @@ def create_log_file(workspace: Path) -> Path:
     return log_path
 
 
-def copy_input_file(input_path: Path, workspace: Path) -> Path:
-    destination = workspace / "inputs" / input_path.name
+def copy_input_file(
+    input_path: Path, workspace: Path, *, slot: int | None = None
+) -> Path:
+    directory = workspace / "inputs"
+    if slot is not None:
+        directory = directory / str(slot)
+        directory.mkdir()
+    destination = directory / input_path.name
     copyfile(input_path, destination)
     return destination
 
