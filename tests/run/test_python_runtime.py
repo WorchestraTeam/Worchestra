@@ -9,8 +9,8 @@ from unittest import TestCase
 from unittest.mock import Mock, call
 from venv import create as create_venv
 
-from run.python_runtime import ExecutionResult, start_script, wait_for_exit
-from run.run_workspace import create_log_file, create_workspace
+from src.run.python_runtime import ExecutionResult, start_script, wait_for_exit
+from src.run.run_workspace import create_log_file, create_workspace
 
 
 class PythonRuntimeTests(TestCase):

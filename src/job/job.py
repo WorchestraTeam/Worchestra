@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from typing import List, Dict
-from src.common.artifact import Artifact
+from src.common.artifact_spec import InputSpec, OutputSpec
 from src.workflow.parse_exception import ParseException
 
 @dataclass
@@ -12,8 +12,8 @@ class Job:
     virtualenv: str
     src: str
     log_file: str
-    inputs: List[Artifact]
-    outputs: List[Artifact]
+    inputs: List[InputSpec]
+    outputs: List[OutputSpec]
 
     def repr(self, indent=0) -> str:
         result = ""
@@ -56,8 +56,8 @@ class Job:
             raise ParseException(f"At: jobs.{id}.src")
 
         log_file = spec.get("log_file", "")
-        inputs = Job._load_artifacts(spec.get("inputs", {}))
-        outputs = Job._load_artifacts(spec.get("outputs", {}))
+        inputs = Job._load_inputs(spec.get("inputs", {}))
+        outputs = Job._load_outputs(spec.get("outputs", {}))
 
         return Job(id, name, timeout, env, virtualenv, src, log_file, inputs, outputs)
 
@@ -71,10 +71,15 @@ class Job:
         return env
 
     @staticmethod
-    def _load_artifacts(spec: Dict):
-        artifacts = []
-        
-        for id, artifact_spec in spec.items():
-            artifacts.append(Artifact.from_spec(id, artifact_spec))
+    def _load_inputs(spec: Dict):
+        inputs = []
+        for id, input_spec in spec.items():
+            inputs.append(InputSpec.from_spec(id, input_spec))
+        return inputs
 
-        return artifacts
+    @staticmethod
+    def _load_outputs(spec: Dict):
+        outputs = []
+        for id, output_spec in spec.items():
+            outputs.append(OutputSpec.from_spec(id, output_spec))
+        return outputs
