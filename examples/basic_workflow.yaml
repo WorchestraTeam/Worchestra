@@ -1,0 +1,63 @@
+name: "All Features Workflow"
+description: "A demo workflow that has all the available constructions, needed mainly for testing the generation"
+version: "1.0"
+
+env:
+  LOG_LEVEL: "info"
+  API_BASE_URL: "https://api.example.com"
+
+virtualenvs:
+  ml:
+    name: "Machine Learning Toolkit"
+    requirements:
+      - torch <= 3.12
+      - pandas = 4.0
+  gui:
+    name: "Fast GUI Prototype Toolkit"
+    requirements:
+      - flet >= 3.23
+      - tkinter = 2.0
+
+jobs:
+  setup:
+    name: "Setup Environment"
+    timeout: 120
+    env:
+      JOB_ENV: "setup"
+    src: "path_to_setup.py"
+    log_file: "setup_logs.log"
+    outputs:
+      flags:
+        name: "Common execution flags"
+        needed: false
+      workdir:
+
+  build:
+    env:
+      BUILD_JOBS: "10"
+    virtualenv: ml
+    src: "path_to_build.py"
+    log_file: "build_logs.log"
+    inputs:
+      workdir:
+    outputs:
+      errors:
+        needed: false
+      lib:
+
+  gui:
+    virtualenv: gui
+    src: "path_to_gui.py"
+    inputs:
+      flags:
+        needed: true
+    outputs:
+      gui_exe:
+
+  finalize:
+    src: "path_to_finalize.py"
+    inputs:
+      gui_exe:
+      lib:
+    outputs:
+      exe:

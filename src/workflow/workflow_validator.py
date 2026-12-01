@@ -1,4 +1,4 @@
-from .workflow import Workflow
+from src.workflow.workflow import Workflow
 
 
 class WorkflowValidator:
