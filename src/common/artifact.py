@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from .artifact_spec import ArtifactType, ArtifactValue
+from src.common.artifact_spec import ArtifactType, ArtifactValue
 
 @dataclass
 class FilePayload:

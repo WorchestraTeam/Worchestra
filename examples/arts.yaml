@@ -1,0 +1,43 @@
+artifact_types: [file, bool, int, float, str, dict]
+
+InputSpec:
+  fields:
+    name: str # Имя для sdk.get(name)
+    type: artifact_type
+    required: bool
+    source:
+      one_of:
+        - kind: literal
+          value: value # Значение объявленного типа
+        - kind: context_variable
+          variable_name: str
+        - kind: external_file
+          file_ref: str
+        - kind: job_output
+          job_id: str
+          output_name: str
+
+OutputSpec:
+  fields:
+    name: str # Имя для sdk.set(name, value)
+    type: artifact_type
+    required: bool
+  rules:
+    - Выход объявляется в конфигурации джобы до запуска.
+    - sdk.set() регистрирует результат для объявленного выхода.
+    - Неизвестное имя выхода вызывает ошибку.
+
+Artifact:
+  fields:
+    artifact_id: str
+    producer_run_id: str
+    output_name: str
+    type: artifact_type
+  payload:
+    file:
+      file_ref: str # Ссылка на опубликованный файл
+    value:
+      value: value # Значение объявленного типа
+  rules:
+    - Для типа file используется payload.file, для остальных типов — payload.value.
+    - Артефакт становится доступен после успешной финализации запуска.

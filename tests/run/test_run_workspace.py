@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from run.run_workspace import (
+from src.run.run_workspace import (
     copy_input_file,
     copy_script_to_workspace,
     create_log_file,

@@ -1,0 +1,13 @@
+{
+    "inputs": {
+        "limit": {
+            "type": "int",
+            "value": 100
+        },
+        "sales": {
+            "type": "file",
+            "path": "inputs/sales/sales.csv",
+            "sha256": "<64 шестнадцатеричных символа>"
+        }
+    }
+}

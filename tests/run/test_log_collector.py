@@ -2,7 +2,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from run.log_collector import read_available
+from src.run.log_collector import read_available
 
 
 class LogCollectorTests(TestCase):
