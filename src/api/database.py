@@ -11,7 +11,7 @@ DATABASE_PATH = PROJECT_ROOT / "data" / "worchestra.db"
 def database():
     with closing(sqlite3.connect(DATABASE_PATH)) as connection:
         connection.row_factory = sqlite3.Row
-
+        connection.execute("PRAGMA foreign_keys = ON")
         with connection:
             yield connection
 
@@ -20,12 +20,48 @@ def initialize_database():
     DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
 
     with database() as connection:
+        connection.execute("BEGIN IMMEDIATE")
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS workflows (
                 id TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
-                yaml_text TEXT NOT NULL
+                yaml_text TEXT NOT NULL,
+                revision INTEGER NOT NULL DEFAULT 1,
+                dag_status TEXT NOT NULL DEFAULT 'notBuilt',
+                created_at TEXT,
+                updated_at TEXT
             )
+            """
+        )
+
+        columns = {row["name"] for row in connection.execute("PRAGMA table_info(workflows)")}
+        additions = {
+            "revision": "INTEGER NOT NULL DEFAULT 1",
+            "dag_status": "TEXT NOT NULL DEFAULT 'notBuilt'",
+            "created_at": "TEXT",
+            "updated_at": "TEXT",
+        }
+        for name, definition in additions.items():
+            if name not in columns:
+                connection.execute(f"ALTER TABLE workflows ADD COLUMN {name} {definition}")
+
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS workflow_revisions (
+                workflow_id TEXT NOT NULL REFERENCES workflows(id),
+                revision INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                yaml_text TEXT NOT NULL,
+                created_at TEXT,
+                PRIMARY KEY (workflow_id, revision)
+            )
+            """
+        )
+        connection.execute(
+            """
+            INSERT OR IGNORE INTO workflow_revisions
+                (workflow_id, revision, name, yaml_text, created_at)
+            SELECT id, revision, name, yaml_text, updated_at FROM workflows
             """
         )
