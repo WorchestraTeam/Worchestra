@@ -1,5 +1,6 @@
 fastapi
 uvicorn
 pydantic>=2,<3
-PyYAML
 python-multipart
+networkx
+pyyaml
