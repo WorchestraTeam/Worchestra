@@ -1,125 +1,90 @@
+import json
 import os
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass
-from hashlib import file_digest, sha256
 from itertools import count
 from pathlib import Path
-from uuid import uuid4
 
-from src.common.artifact import Artifact, FilePayload, ValuePayload
-from src.common.artifact_spec import (
-    ArtifactType,
-    ArtifactValue,
-    ContextVariableSource,
-    ExternalFileSource,
-    JobOutputSource,
-    LiteralSource,
-)
-from src.job.job import Job
-from src.job.run_context import RunContext
+from pydantic import MISSING
+
+from src.common.artifact_spec import ArtifactValue
+from src.common.generated.artifact_kind import ArtifactKind
+from src.common.generated.models import InputParameterSourceKind as Source
+from src.common.generated.models import ArtifactBinding, Job, RunContext
+from src.common.json_io import write_json_atomic
 from src.run.execution_plan import ExecutionPlan
-from src.run.run_workspace import (
-    copy_input_file,
-    copy_script_to_workspace,
-    create_log_file,
-    create_workspace,
-    write_run_metadata,
-)
+from src.run.run_workspace import checksum, copy_input_file, copy_script_to_workspace
 
 InputValue = ArtifactValue | Path | None
+LoadArtifact = Callable[[ArtifactBinding], InputValue]
 
 
-@dataclass(frozen=True)
-class PreparedRun:
-    workspace: Path
-    log_path: Path
-    plan: ExecutionPlan
+def _resolve_inputs(
+    job: Job,
+    context: RunContext,
+    base_dir: Path,
+    load_artifact: LoadArtifact | None,
+) -> dict[str, InputValue]:
+    variables = {} if context.variables is MISSING else context.variables
+    bindings = [] if context.upstream_artifacts is MISSING else context.upstream_artifacts
+    artifacts = {f"{b.job_id}/{b.output_name}": b for b in bindings}
+    if len(artifacts) != len(bindings):
+        raise ValueError("Ambiguous upstream artifact bindings")
+    specs = [] if job.inputs is MISSING else job.inputs
+    names = {spec.name for spec in specs}
+    if "" in names or len(names) != len(specs):
+        raise ValueError("Input names must be nonempty and unique")
+
+    inputs: dict[str, InputValue] = {}
+    for spec in specs:
+        ref = spec.source_ref
+        if spec.source_kind == Source.literal:
+            value = spec.source_value
+            if isinstance(value, str):
+                value = json.loads(value)
+        elif not isinstance(ref, str) or not ref:
+            raise ValueError(f"Input {spec.name!r} requires sourceRef")
+        elif spec.source_kind == Source.variable:
+            value = variables.get(ref, MISSING)
+        elif spec.source_kind == Source.external_file:
+            value = base_dir / ref
+        elif spec.source_kind == Source.job_output and ref in artifacts:
+            value = load_artifact(artifacts[ref]) if load_artifact is not None else None
+            if value is None:
+                raise ValueError(f"Cannot load artifact {ref!r} for input {spec.name!r}")
+        else:
+            value = MISSING
+
+        if value is MISSING:
+            if spec.required:
+                raise ValueError(f"Missing required input: {spec.name!r}")
+            continue
+        if not isinstance(value, InputValue):
+            raise ValueError(f"Unsupported value for input {spec.name!r}")
+        inputs[spec.name] = value
+
+    return inputs
 
 
 def prepare_run(
     job: Job,
     context: RunContext,
+    workspace: Path,
     *,
-    runs_dir: Path = Path("runs"),
     base_dir: Path = Path("."),
     python_executable: Path | None = None,
-    load_artifact: Callable[[str], Artifact | None] | None = None,
-) -> PreparedRun:
-    """Resolve inputs against an existing run context and prepare the Python launch."""
-    if job.virtualenv and python_executable is None:
-        raise ValueError(f"Job {job.id!r} requires an interpreter for {job.virtualenv!r}")
+    load_artifact: LoadArtifact | None = None,
+    environment: dict[str, str] | None = None,
+) -> ExecutionPlan:
+    if job.environment_ref not in (MISSING, None, "") and python_executable is None:
+        raise ValueError(f"Job {job.id!r} requires an interpreter for {job.environment_ref!r}")
 
-    inputs: dict[str, InputValue] = {}
-    seen_names: set[str] = set()
-    for spec in job.inputs:
-        if not spec.id or spec.id in seen_names:
-            raise ValueError(f"Input names must be nonempty and unique: {spec.id!r}")
-        seen_names.add(spec.id)
+    inputs = _resolve_inputs(job, context, base_dir, load_artifact)
+    declared = [] if job.outputs is MISSING else [output.name for output in job.outputs]
+    if "" in declared or len(set(declared)) != len(declared):
+        raise ValueError("Output names must be nonempty and unique")
 
-        source = spec.source
-        match source:
-            case LiteralSource(value=value):
-                pass
-            case ContextVariableSource(variable_name=name) if name in context.variables:
-                value = context.variables[name]
-            case ExternalFileSource(file_ref=file_ref):
-                value = base_dir / file_ref
-            case JobOutputSource(job_id=job_id, output_name=name) if (
-                job_id, name
-            ) in context.upstream_artifacts:
-                artifact_id = context.upstream_artifacts[job_id, name]
-                artifact = load_artifact(artifact_id) if load_artifact else None
-                if artifact is None or artifact.id != artifact_id or artifact.name != name:
-                    raise ValueError(f"Input {spec.id!r}: cannot resolve artifact {artifact_id!r}")
-                if artifact.type != spec.type:
-                    raise ValueError(f"Input {spec.id!r}: artifact has an unexpected type")
-                if isinstance(artifact.payload, FilePayload):
-                    value = base_dir / artifact.payload.file_ref
-                elif isinstance(artifact.payload, ValuePayload):
-                    value = artifact.payload.value
-                else:
-                    raise ValueError(f"Input {spec.id!r}: invalid artifact payload")
-            case ContextVariableSource() | JobOutputSource():
-                if spec.required:
-                    raise ValueError(f"Missing required input: {spec.id!r}")
-                continue
-            case _:
-                raise ValueError(f"Input {spec.id!r}: unsupported source")
-
-        if value is None:
-            if spec.type == ArtifactType.FILE:
-                raise ValueError(f"Input {spec.id!r}: expected a file, got null")
-        elif spec.type == ArtifactType.FILE:
-            if not isinstance(value, Path):
-                raise ValueError(f"Input {spec.id!r}: expected a file")
-        elif type(value).__name__ != spec.type.value:
-            raise ValueError(f"Input {spec.id!r}: expected {spec.type.value}")
-        inputs[spec.id] = value
-
-    return stage_run(
-        script=base_dir / job.src,
-        inputs=inputs,
-        runs_dir=runs_dir,
-        python_executable=python_executable or Path(sys.executable),
-        environment=dict(entry.split("=", 1) for entry in job.env),
-        timeout_seconds=job.timeout_s or 30,
-    )
-
-
-def stage_run(
-    *,
-    script: Path,
-    inputs: dict[str, InputValue],
-    runs_dir: Path,
-    python_executable: Path,
-    environment: dict[str, str],
-    timeout_seconds: float,
-) -> PreparedRun:
-    checksum = sha256(script.read_bytes()).hexdigest()
-    workspace = create_workspace(runs_dir, uuid4().hex)
-    log_path = create_log_file(workspace)
-    script_path = copy_script_to_workspace(script, workspace, checksum)
+    script_path = copy_script_to_workspace(base_dir / job.script_name, workspace)
 
     entries: dict[str, dict[str, object]] = {}
     file_slots = count()
@@ -127,40 +92,30 @@ def stage_run(
         if isinstance(value, Path):
             try:
                 input_path = copy_input_file(value, workspace, slot=next(file_slots))
-                with input_path.open("rb") as input_file:
-                    input_checksum = file_digest(input_file, "sha256").hexdigest()
+                input_checksum = checksum(input_path)
             except OSError as error:
                 raise ValueError(f"Input {name!r}: {error}") from error
             entries[name] = {
-                "type": "file",
+                "kind": ArtifactKind.file,
                 "path": input_path.relative_to(workspace).as_posix(),
                 "sha256": input_checksum,
             }
         else:
-            entries[name] = {
-                "type": "null" if value is None else type(value).__name__,
-                "value": value,
-            }
-
-    manifest_path = (workspace / "meta" / "inputs.json").resolve()
-    write_run_metadata(manifest_path, {"inputs": entries})
+            entries[name] = {"kind": ArtifactKind.value, "value": value}
 
     # The staged script runs from the workspace, outside the source tree.
-    module_paths = [str(Path(__file__).resolve().parents[2])]
-    if pythonpath := environment.get("PYTHONPATH", os.environ.get("PYTHONPATH")):
-        module_paths.append(pythonpath)
+    env = dict(environment or {})
+    root = str(Path(__file__).resolve().parents[2])
+    pythonpath = env.get("PYTHONPATH", os.environ.get("PYTHONPATH"))
+    env["PYTHONPATH"] = root + os.pathsep + pythonpath if pythonpath else root
     plan = ExecutionPlan(
-        python_executable=python_executable.absolute(),
-        script_path=script_path.absolute(),
-        arguments=(),
-        working_directory=(workspace / "work").absolute(),
-        environment={
-            **environment,
-            "WORCHESTRA_INPUT_MANIFEST": str(manifest_path),
-            "PYTHONPATH": os.pathsep.join(module_paths),
-        },
-        timeout_seconds=timeout_seconds,
-        input_manifest=manifest_path,
+        workspace=workspace,
+        interpreter=(python_executable or Path(sys.executable)).absolute(),
+        script_path=script_path,
+        environment=env,
+        timeout_seconds=30 if job.timeout_seconds is MISSING else job.timeout_seconds,
     )
-    write_run_metadata(workspace / "meta" / "execution_plan.json", plan.as_dict())
-    return PreparedRun(workspace=workspace, log_path=log_path, plan=plan)
+    write_json_atomic(plan.input_manifest, {"inputs": entries})
+    write_json_atomic(plan.output_manifest, {"declared": declared, "outputs": {}})
+    write_json_atomic(workspace / "meta" / "execution_plan.json", plan.model_dump(mode="json"))
+    return plan

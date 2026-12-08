@@ -1,24 +1,30 @@
-from dataclasses import dataclass
 from pathlib import Path
 
+from pydantic import BaseModel, Field
 
-@dataclass(frozen=True)
-class ExecutionPlan:
-    python_executable: Path
+from src.run.log_collector import LOG_PATH
+
+
+class ExecutionPlan(BaseModel, frozen=True, extra="forbid"):
+    workspace: Path
     script_path: Path
-    arguments: tuple[str, ...]
-    working_directory: Path
+    interpreter: Path
     environment: dict[str, str]
-    timeout_seconds: float
-    input_manifest: Path
+    timeout_seconds: int = Field(gt=0)
+    arguments: tuple[str, ...] = ()
 
-    def as_dict(self) -> dict[str, object]:
-        return {
-            "python_executable": str(self.python_executable),
-            "script_path": str(self.script_path),
-            "arguments": self.arguments,
-            "working_directory": str(self.working_directory),
-            "environment": self.environment,
-            "timeout_seconds": self.timeout_seconds,
-            "input_manifest": str(self.input_manifest),
-        }
+    @property
+    def working_directory(self) -> Path:
+        return self.workspace / "work"
+
+    @property
+    def log_path(self) -> Path:
+        return self.workspace / LOG_PATH
+
+    @property
+    def input_manifest(self) -> Path:
+        return self.workspace / "meta" / "inputs.json"
+
+    @property
+    def output_manifest(self) -> Path:
+        return self.workspace / "meta" / "outputs.json"

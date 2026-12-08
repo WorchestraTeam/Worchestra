@@ -2,11 +2,11 @@ import csv
 import json
 from pathlib import Path
 
-from src.sdk.sdk import get
+from src.sdk import sdk
 
 
 try:
-    input_path = get("sales")
+    input_path = sdk.get("sales")
 except KeyError as error:
     if error.args != ("sales",):
         raise
@@ -24,11 +24,14 @@ report = {
     "average_order": total / len(orders) if orders else 0,
 }
 try:
-    report["limit"] = get("limit")
+    report["limit"] = sdk.get("limit")
 except KeyError as error:
     if error.args != ("limit",):
         raise
 
-Path("report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+report_path = Path("report.json")
+report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+sdk.set("total", total)
+sdk.set("report", report_path)
 print(f"Processed {report['order_count']} orders. Total: {report['total']}.")
 print("Saved report.json")
