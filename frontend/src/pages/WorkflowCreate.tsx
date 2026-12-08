@@ -47,11 +47,11 @@ export default function WorkflowCreate() {
 
   const createWorkflow = api.useMutation(
     "post",
-    "/workflows",
+    "/v1/workflows",
     {
       onSuccess: async (workflow) => {
         await queryClient.invalidateQueries({
-          queryKey: ["get", "/workflows"],
+          queryKey: ["get", "/v1/workflows"],
         });
 
         navigate(`/workflows/${workflow.id}`);
@@ -72,7 +72,7 @@ export default function WorkflowCreate() {
     createWorkflow.mutate({
       body: {
         name: name.trim(),
-        yaml_text: yamlText,
+        yaml: yamlText,
       },
     });
   }

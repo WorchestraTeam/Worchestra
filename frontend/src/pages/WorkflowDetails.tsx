@@ -31,11 +31,11 @@ export default function WorkflowDetails() {
     error,
   } = api.useQuery(
     "get",
-    "/workflows/{workflow_id}",
+    "/v1/workflows/{workflowId}",
     {
       params: {
         path: {
-          workflow_id: workflowId ?? "",
+          workflowId: workflowId ?? "",
         },
       },
     },
@@ -73,11 +73,11 @@ export default function WorkflowDetails() {
         <>
           <div className="flex items-center justify-between">
             <h2 className="text-2xl font-semibold">
-              {workflow.name}
+              {workflow.name || workflow.id}
             </h2>
 
             <Badge variant="secondary">
-              {workflow.status}
+              {workflow.dagStatus ?? "unknown"}
             </Badge>
           </div>
 
@@ -102,12 +102,12 @@ export default function WorkflowDetails() {
 
           <Card>
             <CardHeader>
-              <CardTitle>YAML configuration</CardTitle>
+              <CardTitle>Workflow definition</CardTitle>
             </CardHeader>
 
             <CardContent>
               <pre className="overflow-auto rounded-lg bg-muted p-4 font-mono text-sm">
-                {workflow.yaml_text}
+                {JSON.stringify(workflow.definition ?? {}, null, 2)}
               </pre>
             </CardContent>
           </Card>

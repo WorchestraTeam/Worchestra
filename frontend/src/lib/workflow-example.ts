@@ -1,20 +1,18 @@
 export const WORKFLOW_EXAMPLE = `name: "Example workflow"
-description: "A simple workflow with dependent jobs"
-version: "1.0"
-
 jobs:
-  setup:
-    name: "Prepare data"
-    src: "setup.py"
+  - id: setup
+    scriptName: setup.py
     outputs:
-      data:
-
-  process:
-    name: "Process data"
-    src: "process.py"
+      - name: data
+  - id: process
+    scriptName: process.py
     inputs:
-      data:
-        needed: true
+      - name: data
+        sourceKind: jobOutput
+        sourceRef: setup.data
     outputs:
-      result:
+      - name: result
+start: setup
+finish:
+  - process
 `;

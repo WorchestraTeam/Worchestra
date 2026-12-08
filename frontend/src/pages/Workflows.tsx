@@ -49,11 +49,11 @@ export default function Workflows() {
     isError,
     isFetching,
     refetch,
-  } = api.useQuery("get", "/workflows");
+  } = api.useQuery("get", "/v1/workflows");
 
   const filteredWorkflows = (workflows ?? []).filter(
     (workflow) =>
-      workflow.name
+      (workflow.name ?? "")
         .toLowerCase()
         .includes(search.trim().toLowerCase())
   );
@@ -163,7 +163,7 @@ export default function Workflows() {
                       to={`/workflows/${workflow.id}`}
                       className="text-primary hover:underline"
                     >
-                      {workflow.name}
+                      {workflow.name || workflow.id}
                     </Link>
                   </TableCell>
 
@@ -173,7 +173,7 @@ export default function Workflows() {
 
                   <TableCell>
                     <Badge variant="secondary">
-                      {workflow.status}
+                      {workflow.dagStatus ?? "unknown"}
                     </Badge>
                   </TableCell>
 
@@ -181,7 +181,7 @@ export default function Workflows() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      aria-label={`View ${workflow.name}`}
+                      aria-label={`View ${workflow.name || workflow.id}`}
                       render={
                         <Link to={`/workflows/${workflow.id}`} />
                       }

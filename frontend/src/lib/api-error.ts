@@ -3,6 +3,14 @@ export function getApiErrorMessage(error: unknown): string {
     return error.message;
   }
 
+  if (typeof error === "object" && error !== null && "message" in error &&
+      typeof error.message === "string") {
+    const details = "details" in error && Array.isArray(error.details)
+      ? error.details.map((item) => [item.field, item.reason].filter(Boolean).join(": ")).filter(Boolean)
+      : [];
+    return [error.message, ...details].join("\n");
+  }
+
   if (
     typeof error === "object" &&
     error !== null &&

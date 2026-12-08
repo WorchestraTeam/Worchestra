@@ -4,6 +4,42 @@
  */
 
 export interface paths {
+    "/v1/workflows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Workflows */
+        get: operations["listWorkflows"];
+        put?: never;
+        /** Save Configuration */
+        post: operations["saveConfiguration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{workflowId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Workflow */
+        get: operations["getWorkflow"];
+        /** Update Workflow */
+        put: operations["updateWorkflowDefinition"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -21,84 +57,149 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/workflows": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Workflows */
-        get: operations["list_workflows_workflows_get"];
-        put?: never;
-        /** Create Workflow */
-        post: operations["create_workflow_workflows_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/workflows/{workflow_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Workflow */
-        get: operations["get_workflow_workflows__workflow_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** HTTPValidationError */
-        HTTPValidationError: {
-            /** Detail */
-            detail?: components["schemas"]["ValidationError"][];
+        /** ErrorDetail */
+        ErrorDetail: {
+            /** Field */
+            field?: string;
+            /** Jobid */
+            jobId?: string | null;
+            /** Reason */
+            reason?: string;
+            /** Expected */
+            expected?: string;
+        } & {
+            [key: string]: unknown;
         };
-        /** ValidationError */
-        ValidationError: {
-            /** Location */
-            loc: (string | number)[];
+        /** ErrorResponse */
+        ErrorResponse: {
+            /** Code */
+            code: string;
             /** Message */
-            msg: string;
-            /** Error Type */
-            type: string;
-            /** Input */
-            input?: unknown;
-            /** Context */
-            ctx?: Record<string, never>;
+            message: string;
+            /** Step */
+            step?: string;
+            /** Details */
+            details?: components["schemas"]["ErrorDetail"][];
+            /** Traceid */
+            traceId?: string;
+        } & {
+            [key: string]: unknown;
         };
-        /** WorkflowCreate */
-        WorkflowCreate: {
+        /** InputParameter */
+        InputParameter: {
             /** Name */
             name: string;
-            /** Yaml Text */
-            yaml_text: string;
+            /**
+             * Sourcekind
+             * @enum {string}
+             */
+            sourceKind: "literal" | "variable" | "externalFile" | "jobOutput";
+            /** Sourceref */
+            sourceRef?: string | null;
+            /** Sourcevalue */
+            sourceValue?: string | null;
+            /**
+             * Required
+             * @default true
+             */
+            required: boolean;
+            /** Schemaref */
+            schemaRef?: string | null;
+        } & {
+            [key: string]: unknown;
         };
-        /** WorkflowResponse */
-        WorkflowResponse: {
+        JsonValue: unknown;
+        /** OutputParameter */
+        OutputParameter: {
             /** Name */
             name: string;
-            /** Yaml Text */
-            yaml_text: string;
+            /**
+             * Required
+             * @default false
+             */
+            required: boolean;
+            /** Schemaref */
+            schemaRef?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** Workflow */
+        Workflow: {
             /** Id */
             id: string;
+            /** Revision */
+            revision: number;
+            /** Name */
+            name?: string;
+            definition?: components["schemas"]["WorkflowDefinition"];
             /**
-             * Status
-             * @default draft
-             * @constant
+             * Dagstatus
+             * @enum {string}
              */
-            status: "draft";
+            dagStatus?: "notBuilt" | "valid" | "invalid";
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt?: string;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** WorkflowConfigurationRequest */
+        WorkflowConfigurationRequest: {
+            /** Name */
+            name?: string;
+            /** Yaml */
+            yaml: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** WorkflowDefinition */
+        WorkflowDefinition: {
+            /** Apiversion */
+            apiVersion?: string;
+            /** Name */
+            name?: string;
+            /** Externaldependencies */
+            externalDependencies?: string[];
+            /** Jobs */
+            jobs?: components["schemas"]["WorkflowJobDefinition"][];
+            /** Start */
+            start?: string;
+            /** Finish */
+            finish?: string[];
+        } & {
+            [key: string]: unknown;
+        };
+        /** WorkflowJobDefinition */
+        WorkflowJobDefinition: {
+            /** Id */
+            id: string;
+            /** Scriptname */
+            scriptName: string;
+            /** Environmentref */
+            environmentRef?: string;
+            /** Timeoutseconds */
+            timeoutSeconds?: number;
+            /** Parameters */
+            parameters?: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+            /** Inputs */
+            inputs?: components["schemas"]["InputParameter"][];
+            /** Outputs */
+            outputs?: components["schemas"]["OutputParameter"][];
+        } & {
+            [key: string]: unknown;
         };
     };
     responses: never;
@@ -109,6 +210,160 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listWorkflows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workflow"][];
+                };
+            };
+        };
+    };
+    saveConfiguration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Name */
+                    name?: string;
+                    /** Yaml */
+                    yaml: string;
+                } & {
+                    [key: string]: unknown;
+                };
+                "application/yaml": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workflow"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workflow"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateWorkflowDefinition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowConfigurationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workflow"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     health_health_get: {
         parameters: {
             query?: never;
@@ -125,102 +380,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
-                };
-            };
-        };
-    };
-    list_workflows_workflows_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                offset?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkflowResponse"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_workflow_workflows_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WorkflowCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkflowResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_workflow_workflows__workflow_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workflow_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkflowResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
