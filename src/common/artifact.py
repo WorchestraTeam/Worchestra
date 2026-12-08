@@ -1,29 +1,21 @@
-from dataclasses import dataclass
-from typing import Dict
+from enum import Enum
 
-@dataclass
-class Artifact:
-    id: str
-    name: str
-    needed: bool
-
-    def repr(self, indent=0) -> str:
-        result = ""
-        result += f"{' ' * indent}ID: {self.id}\n"
-        indent += 2
-        result += f"{' ' * indent}NAME: {self.name}\n"
-        result += f"{' ' * indent}NEEDED: {self.needed}\n"
-        return result
-
-    def __repr__(self):
-        return self.repr()
+class ArtifactType(Enum):
+    FILE = 0
+    INT = 1
+    STR = 2
+    FLOAT = 3
+    BOOL = 4
+    DICT = 5
 
     @staticmethod
-    def from_spec(id: str, spec: Dict):
-        if spec is None:
-            return Artifact(id, id, True)
+    def from_type(type_: str):
+        return {
+            "file": ArtifactType.FILE,
+            "int": ArtifactType.INT,
+            "str": ArtifactType.STR,
+            "float": ArtifactType.FLOAT,
+            "bool": ArtifactType.BOOL,
+            "dict": ArtifactType.DICT,
+        }[type_]
 
-        name = spec.get("name", id)
-        needed = spec.get("needed", True)
-
-        return Artifact(id, name, needed)

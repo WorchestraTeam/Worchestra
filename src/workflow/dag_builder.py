@@ -1,6 +1,8 @@
 from src.workflow.dag import DAG, DAGException
 from src.workflow.workflow import Workflow
-from typing import Dict, Set
+from src.common.input import InputSrc
+from src.common.artifact import ArtifactType
+from typing import Dict, Set, Tuple
 import networkx as nx
 
 
@@ -16,18 +18,45 @@ class DAGBuilder(DAG):
             job.id: job
             for job in self.workflow.jobs
         }
-        self.links = {}
-        wants: Dict[str, Set[str]] = {}
+        self.links: Dict[str, Set[str]] = {}
+
+        # wants[job output] = Set[job ids, that require this output with required type]
+        wants: Dict[InputSrc.JobOutput, Set[Tuple[str, ArtifactType, str]]] = {}
 
         for job in self.workflow.jobs:
             for inp in job.inputs:
-                wants[inp.id] = wants.get(inp.id, set())
-                wants[inp.id].add(job.id)
+                if not isinstance(inp.src, InputSrc.JobOutput):
+                    continue
 
+                wants[inp.src] = wants.get(inp.src, set())
+                wants[inp.src].add((job.id, inp.type_, inp.id))
+
+        found: Set[InputSrc.JobOutput] = set()
         for job in self.workflow.jobs:
-            self.links[job.id] = set().union(*(wants.get(out.id, set()) for out in job.outputs))
+            self.links[job.id] = set()
+
+            for out in job.outputs:
+                src = InputSrc.JobOutput(f"{job.id}.{out.id}")
+                found.add(src)
+
+                for want_job_id, inp_type, inp_id in wants.get(src, set()):
+                    if inp_type != out.type_:
+                        raise DAGException(f"Type mismatch at {want_job_id}.inputs.{inp_id}.type "
+                                           f"and {job.id}.outputs.{out.id}.type: {inp_type} vs {out.type_}")
+
+                    self.links[job.id].add(want_job_id)
 
         # Validation
+        missed = set(wants.keys()).difference(found)
+        for art in missed:
+            for job in self.workflow.jobs:
+                for inp in job.inputs:
+                    if inp.src != art:
+                        continue
+
+                    if inp.required:
+                        raise DAGException(f"Could not find artifact: {art}")
+
         graph = nx.DiGraph(self.links)
         if not nx.is_directed_acyclic_graph(graph):
             raise DAGException("Resulting graph is not a DAG")
