@@ -26,11 +26,21 @@ jobs:
       JOB_ENV: "setup"
     src: "path_to_setup.py"
     log_file: "setup_logs.log"
+    inputs:
+      cfg:
+        type: str
+        var_name: conf
+      something:
+        type: int
+        required: false
+        const: 67
     outputs:
-      flags:
-        name: "Common execution flags"
-        needed: false
-      workdir:
+      exec_flags:
+        type: str
+        required: true
+      cwd:
+        type: file
+        required: true
 
   build:
     env:
@@ -40,24 +50,41 @@ jobs:
     log_file: "build_logs.log"
     inputs:
       workdir:
+        type: file
+        job.output: setup.cwd
+      object:
+        type: file
+        required: false
+        path: "/tmp/obj/aboba.o"
     outputs:
       errors:
-        needed: false
+        type: str
       lib:
+        type: file
+        required: true
 
   gui:
     virtualenv: gui
     src: "path_to_gui.py"
     inputs:
       flags:
-        needed: true
+        type: str
+        job.output: setup.exec_flags
     outputs:
-      gui_exe:
+      exe:
+        type: file
+        required: true
 
   finalize:
     src: "path_to_finalize.py"
     inputs:
-      gui_exe:
+      exe:
+        type: file
+        job.output: gui.exe
       lib:
+        type: file
+        job.output: build.lib
     outputs:
       exe:
+        type: file
+        required: true
