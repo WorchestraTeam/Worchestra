@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import ValidationError
 
 from .errors import ApiError, validation_details
-from .schemas import ErrorResponse, Workflow, WorkflowConfigurationRequest
+from .schemas import ErrorResponse, Workflow, WorkflowConfigurationRequest, WorkflowDetails
 from .workflow_service import WorkflowDefinitionController
 from .workflow_store import WorkflowDefinitionStore
 
@@ -70,7 +70,7 @@ def list_workflows():
 
 
 @router.get(
-    "/{workflowId}", operation_id="getWorkflow", response_model=Workflow,
+    "/{workflowId}", operation_id="getWorkflow", response_model=WorkflowDetails,
     response_model_exclude_unset=True,
     responses={404: error_responses[404], 422: error_responses[422]},
 )

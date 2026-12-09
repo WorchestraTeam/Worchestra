@@ -4,7 +4,13 @@ import yaml
 from pydantic import ValidationError
 
 from .errors import ApiError, validation_details
-from .schemas import ErrorDetail, Workflow, WorkflowConfigurationRequest, WorkflowDefinition
+from .schemas import (
+    ErrorDetail,
+    Workflow,
+    WorkflowConfigurationRequest,
+    WorkflowDefinition,
+    WorkflowDetails,
+)
 from .workflow_store import WorkflowDefinitionStore
 
 
@@ -48,8 +54,10 @@ class WorkflowDefinitionController:
         name = request.name if request.name is not None else definition.name or ""
         return self._to_workflow(self.store.replace(workflow_id, name, request.yaml), definition)
 
-    def get(self, workflow_id: str) -> Workflow:
-        return self._to_workflow(self.store.get(workflow_id))
+    def get(self, workflow_id: str) -> WorkflowDetails:
+        row = self.store.get(workflow_id)
+        workflow = self._to_workflow(row)
+        return WorkflowDetails(**workflow.model_dump(exclude_unset=True), yaml=row["yaml_text"])
 
     def list(self) -> list[Workflow]:
         return [self._to_workflow(row) for row in self.store.list()]
