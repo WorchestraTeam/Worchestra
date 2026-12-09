@@ -117,3 +117,7 @@ class Workflow(ApiModel):
     dagStatus: Literal["notBuilt", "valid", "invalid"] | None = None
     createdAt: datetime | None = None
     updatedAt: datetime | None = None
+
+
+class WorkflowDetails(Workflow):
+    yaml: str = Field(description="Original YAML text of the current workflow revision.")
