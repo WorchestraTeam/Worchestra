@@ -59,6 +59,24 @@ class ErrorResponse(ApiModel):
     traceId: str | None = None
 
 
+class ScriptRevision(ApiModel):
+    id: str
+    scriptId: str
+    revision: int
+    storageRef: str
+    checksum: str
+    entryPoint: str | None = None
+
+
+class Script(ApiModel):
+    scriptId: str
+    name: str
+    latestRevision: int | None = None
+    entryPoint: str | None = None
+    storageRef: str | None = None
+    revisions: list[ScriptRevision] | None = None
+
+
 class InputParameter(ApiModel):
     nullable_fields = frozenset({"sourceRef", "sourceValue", "schemaRef"})
 

@@ -65,3 +65,25 @@ def initialize_database():
             SELECT id, revision, name, yaml_text, updated_at FROM workflows
             """
         )
+
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS scripts (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL UNIQUE
+            )
+            """
+        )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS script_revisions (
+                id TEXT PRIMARY KEY,
+                script_id TEXT NOT NULL REFERENCES scripts(id),
+                revision INTEGER NOT NULL,
+                storage_ref TEXT NOT NULL UNIQUE,
+                checksum TEXT NOT NULL,
+                entry_point TEXT,
+                UNIQUE (script_id, revision)
+            )
+            """
+        )
