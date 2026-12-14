@@ -691,6 +691,8 @@ paths:
                 $ref: '#/components/schemas/DependencyGraph'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '422':
           description: Graph could not be constructed.
           content:
