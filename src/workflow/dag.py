@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from src.job.job import Job
+from src.common.input import InputSrc
 from typing import Set, Dict, List
 
 @dataclass()
@@ -13,12 +14,11 @@ class DAG:
 
         for job_id in self.ordered:
             for next_job_id in self.links[job_id]:
-                job_out_ids = set(map(lambda x: x.id, self.jobs[job_id].outputs))
-                next_job_inp_ids = set(map(lambda x: x.id, self.jobs[next_job_id].inputs))
-                common = job_out_ids.intersection(next_job_inp_ids)
-
-                for art_id in common:
-                    result += f"{job_id} ->{art_id}-> {next_job_id}\n"
+                for inp in self.jobs[next_job_id].inputs:
+                    if not isinstance(inp.src, InputSrc.JobOutput) or inp.src.job_id != job_id:
+                        continue
+                    
+                    result += f"{job_id} [{inp.src.output}]-->[{inp.id}] {next_job_id}\n"
 
         result += f"\n{' -> '.join(self.ordered)}\n"
         return result
