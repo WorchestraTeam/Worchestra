@@ -139,3 +139,28 @@ class Workflow(ApiModel):
 
 class WorkflowDetails(Workflow):
     yaml: str = Field(description="Original YAML text of the current workflow revision.")
+
+
+class DAGNode(ApiModel):
+    jobId: str
+
+
+class DAGDependency(ApiModel):
+    producerId: str
+    consumerId: str
+    outputName: str
+
+
+class DAGError(ApiModel):
+    kind: Literal["missingProducer", "ambiguousProducer", "invalidReference", "cycle"]
+    reason: str
+
+
+class DependencyGraph(ApiModel):
+    workflowId: str
+    workflowRevision: int
+    builtAt: datetime
+    valid: bool
+    nodes: list[DAGNode] = Field(default_factory=list)
+    edges: list[DAGDependency] = Field(default_factory=list)
+    errors: list[DAGError] = Field(default_factory=list)
