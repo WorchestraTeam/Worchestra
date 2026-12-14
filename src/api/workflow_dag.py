@@ -116,6 +116,10 @@ def get_dependency_graph(workflow_id: str) -> DependencyGraph:
         ).fetchone()
     if row is None:
         raise ApiError(404, "DAG_NOT_FOUND", "Граф для текущей ревизии workflow не построен")
-    graph = json.loads(row["graph"])
+    return decode_dependency_graph(row["graph"])
+
+
+def decode_dependency_graph(payload: str) -> DependencyGraph:
+    graph = json.loads(payload)
     graph["builtAt"] = datetime.fromisoformat(graph["builtAt"])
     return DependencyGraph.model_validate(graph)

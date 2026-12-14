@@ -726,6 +726,7 @@ paths:
         orchestrator loads the validated DAG, creates a run, marks reachable
         jobs pending and executes them in dependency order. Jobs depending on
         a failed job are skipped; independent branches continue.
+        The current API supports starting the whole workflow.
       requestBody:
         required: false
         content:
@@ -745,6 +746,12 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+        '503':
+          description: The workflow executor is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     get:
       tags: [workflow-runs]
       operationId: listWorkflowRuns
