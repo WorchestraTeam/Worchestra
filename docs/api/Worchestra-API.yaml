@@ -1,0 +1,1928 @@
+openapi: 3.0.3
+
+info:
+  title: Worchestra API
+  version: 1.0.0
+  license:
+    name: Internal project specification
+
+servers:
+  - url: http://localhost:8080/v1
+
+tags:
+  - name: scripts
+    description: Upload and inspect registered Python scripts (UC08 - Upload script).
+  - name: jobs
+    description: Configure jobs, including input and output parameters (UC01, UC09, UC10).
+  - name: environments
+    description: Versioned Python execution environments (UC04).
+  - name: variables
+    description: Namespace variables used as job input sources (UC05 - Manage variables).
+  - name: files
+    description: External input files available as job input sources (UC06).
+  - name: workflows
+    description: Declarative workflow definitions and dependency graph construction (UC02, UC03, UC11).
+  - name: workflow-runs
+    description: Start and monitor workflow runs (UC07, UC12).
+  - name: job-runs
+    description: Start, inspect and monitor individual job runs (UC08).
+  - name: logs
+    description: Read captured stdout, stderr and orchestrator messages (UC13).
+  - name: artifacts
+    description: Inspect and retrieve published job outputs (UC14).
+
+paths:
+
+  /scripts:
+    post:
+      tags: [scripts]
+      operationId: uploadScript
+      summary: Upload and register a Python script
+      description: |
+        Stores the file, uses its file name as the default script name and
+        registers it under the confirmed name. A duplicate name or an invalid
+        file is rejected without registering the script.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Executable Python file.
+                name:
+                  type: string
+                  description: Registration name; defaults to the uploaded file name.
+                entryPoint:
+                  type: string
+                  description: Optional callable inside the script used as entry point.
+      responses:
+        '201':
+          description: Script registered and available for jobs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Script'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    get:
+      tags: [scripts]
+      operationId: listScripts
+      summary: List registered scripts
+      responses:
+        '200':
+          description: Registered scripts.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Script'
+
+  /scripts/{scriptName}:
+    parameters:
+      - $ref: '#/components/parameters/scriptNameParam'
+    get:
+      tags: [scripts]
+      operationId: getScript
+      summary: Get a registered script and its revisions
+      responses:
+        '200':
+          description: Script registration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Script'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /scripts/{scriptName}/revisions:
+    parameters:
+      - $ref: '#/components/parameters/scriptNameParam'
+    get:
+      tags: [scripts]
+      operationId: listScriptRevisions
+      summary: List immutable revisions of a registered script
+      responses:
+        '200':
+          description: Script revisions, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ScriptRevision'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /jobs:
+    post:
+      tags: [jobs]
+      operationId: submitJob
+      summary: Create a job definition from a draft
+      description: |
+        Validates the script reference and input/output declarations and stores
+        the job in the job catalog. Errors keep the draft available for correction.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobDraft'
+      responses:
+        '201':
+          description: Job created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    get:
+      tags: [jobs]
+      operationId: listJobs
+      summary: List job definitions
+      responses:
+        '200':
+          description: Job definitions.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Job'
+
+  /jobs/{jobId}:
+    parameters:
+      - $ref: '#/components/parameters/jobIdParam'
+    get:
+      tags: [jobs]
+      operationId: getJob
+      summary: Get a job definition
+      responses:
+        '200':
+          description: Job definition.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [jobs]
+      operationId: configureJob
+      summary: Update a job definition
+      description: |
+        Edits an existing job. References from other jobs are checked for
+        conflicts before the new revision is saved.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobDraft'
+      responses:
+        '200':
+          description: Updated job definition.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /jobs/{jobId}/inputs:
+    parameters:
+      - $ref: '#/components/parameters/jobIdParam'
+    get:
+      tags: [jobs]
+      operationId: listInputParameters
+      summary: List declared input parameters of a job
+      responses:
+        '200':
+          description: Input parameter declarations.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InputParameter'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [jobs]
+      operationId: configureInputParameter
+      summary: Add an input parameter to a job
+      description: |
+        The parameter name is the name used by the script through the SDK.
+        Its source is a literal value, a namespace variable, an external file
+        or the output of another job. The last option creates a DAG dependency.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InputParameter'
+      responses:
+        '201':
+          description: Input parameter saved in the job definition.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InputParameter'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /jobs/{jobId}/inputs/{inputName}:
+    parameters:
+      - $ref: '#/components/parameters/jobIdParam'
+      - $ref: '#/components/parameters/inputNameParam'
+    put:
+      tags: [jobs]
+      operationId: updateInputParameter
+      summary: Edit an input parameter of a job
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InputParameter'
+      responses:
+        '200':
+          description: Updated input parameter.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InputParameter'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      tags: [jobs]
+      operationId: deleteInputParameter
+      summary: Remove an input parameter from a job
+      responses:
+        '204':
+          description: Input parameter removed.
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /jobs/{jobId}/outputs:
+    parameters:
+      - $ref: '#/components/parameters/jobIdParam'
+    get:
+      tags: [jobs]
+      operationId: listOutputParameters
+      summary: List declared output parameters of a job
+      responses:
+        '200':
+          description: Output parameter declarations.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OutputParameter'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [jobs]
+      operationId: configureOutputParameter
+      summary: Add an output parameter to a job
+      description: |
+        Declares the name a script registers through the SDK, its type/schema
+        and whether it is required. The declaration becomes referenceable by
+        other jobs as an input source.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OutputParameter'
+      responses:
+        '201':
+          description: Output parameter saved in the job definition.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutputParameter'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /jobs/{jobId}/outputs/{outputName}:
+    parameters:
+      - $ref: '#/components/parameters/jobIdParam'
+      - $ref: '#/components/parameters/outputNameParam'
+    put:
+      tags: [jobs]
+      operationId: updateOutputParameter
+      summary: Edit an output parameter of a job
+      description: References from other jobs are checked before saving.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OutputParameter'
+      responses:
+        '200':
+          description: Updated output parameter.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutputParameter'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      tags: [jobs]
+      operationId: deleteOutputParameter
+      summary: Remove an output parameter from a job
+      responses:
+        '204':
+          description: Output parameter removed.
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /environments:
+    post:
+      tags: [environments]
+      operationId: createEnvironment
+      summary: Create a versioned execution environment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecutionEnvironment'
+      responses:
+        '201':
+          description: Environment created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionEnvironment'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    get:
+      tags: [environments]
+      operationId: listEnvironments
+      summary: List execution environments
+      responses:
+        '200':
+          description: Execution environments.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExecutionEnvironment'
+
+  /environments/{environmentId}:
+    parameters:
+      - $ref: '#/components/parameters/environmentIdParam'
+    get:
+      tags: [environments]
+      operationId: getEnvironment
+      summary: Get an execution environment
+      responses:
+        '200':
+          description: Execution environment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionEnvironment'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [environments]
+      operationId: updateEnvironment
+      summary: Create a new revision of an execution environment
+      description: A running job keeps using the environment revision pinned in its JobRevision.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecutionEnvironment'
+      responses:
+        '200':
+          description: Updated execution environment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionEnvironment'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /namespaces/{namespace}/variables:
+    parameters:
+      - $ref: '#/components/parameters/namespaceParam'
+    get:
+      tags: [variables]
+      operationId: listVariables
+      summary: List variables in a namespace
+      responses:
+        '200':
+          description: Namespace variables.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NamespaceVariable'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [variables]
+      operationId: createVariable
+      summary: Create a namespace variable
+      description: The name must be unique in the namespace and the value must match its type.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NamespaceVariable'
+      responses:
+        '201':
+          description: Variable saved and available as an input source.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NamespaceVariable'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /namespaces/{namespace}/variables/{variableName}:
+    parameters:
+      - $ref: '#/components/parameters/namespaceParam'
+      - $ref: '#/components/parameters/variableNameParam'
+    put:
+      tags: [variables]
+      operationId: updateVariable
+      summary: Update a namespace variable
+      responses:
+        '200':
+          description: Updated variable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NamespaceVariable'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      tags: [variables]
+      operationId: deleteVariable
+      summary: Delete a namespace variable
+      description: Deletion is refused while jobs still reference the variable.
+      responses:
+        '204':
+          description: Variable deleted.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /namespaces/{namespace}/files:
+    parameters:
+      - $ref: '#/components/parameters/namespaceParam'
+    get:
+      tags: [files]
+      operationId: listExternalFiles
+      summary: List external input files of a namespace
+      responses:
+        '200':
+          description: External input files.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExternalFile'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [files]
+      operationId: provideExternalInputFile
+      summary: Upload an external input file
+      description: Registers the file under a name unique in the namespace so jobs can select it as an input source.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                name:
+                  type: string
+                  description: Registration name; defaults to the uploaded file name.
+      responses:
+        '201':
+          description: File stored and available as an input source.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExternalFile'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /namespaces/{namespace}/files/{fileName}:
+    parameters:
+      - $ref: '#/components/parameters/namespaceParam'
+      - $ref: '#/components/parameters/fileNameParam'
+    get:
+      tags: [files]
+      operationId: downloadExternalFile
+      summary: Retrieve an external input file
+      responses:
+        '200':
+          description: File content.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /workflows:
+    post:
+      tags: [workflows]
+      operationId: saveConfiguration
+      summary: Create a workflow from a declarative YAML configuration
+      description: |
+        Corresponds to WorkflowConfigurationEditor.saveConfiguration(yaml).
+        The configuration describes external dependencies, jobs with their
+        input/output artifacts and Python files, and the special start and
+        finish jobs. Closing the editor without saving leaves it unsaved.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowConfigurationRequest'
+          application/yaml:
+            schema:
+              type: string
+              description: Raw declarative workflow configuration document.
+      responses:
+        '201':
+          description: Workflow definition saved and ready for validation and DAG construction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workflow'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    get:
+      tags: [workflows]
+      operationId: listWorkflows
+      summary: List workflow definitions
+      responses:
+        '200':
+          description: Workflow definitions.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Workflow'
+
+  /workflows/{workflowId}:
+    parameters:
+      - $ref: '#/components/parameters/workflowIdParam'
+    get:
+      tags: [workflows]
+      operationId: getWorkflow
+      summary: View a workflow definition
+      responses:
+        '200':
+          description: Parsed workflow definition and the original YAML of its current revision.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowDetails'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [workflows]
+      operationId: updateWorkflowDefinition
+      summary: Replace a workflow definition
+      description: A new revision is stored; a previously built DAG may become outdated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowConfigurationRequest'
+      responses:
+        '200':
+          description: Updated workflow definition.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workflow'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /workflows/{workflowId}/dag:
+    parameters:
+      - $ref: '#/components/parameters/workflowIdParam'
+    post:
+      tags: [workflows]
+      operationId: buildDAG
+      summary: Build and validate the dependency graph of a workflow
+      description: |
+        Corresponds to WorkflowOperation.buildDAG(workflowId) / DAGBuilder.
+        Jobs are added as nodes, each input reference is matched to exactly one
+        declared producer output, dependencies become edges, and the completed
+        graph is checked for cycles. Literal, variable and external-file inputs
+        never produce edges. Unresolved or ambiguous references are reported
+        without returning a valid DAG.
+      responses:
+        '200':
+          description: Valid, acyclic dependency graph.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DependencyGraph'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: Graph could not be constructed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DependencyGraph'
+    get:
+      tags: [workflows]
+      operationId: getDAG
+      summary: View the stored dependency graph
+      description: Includes job nodes, dependency edges and current job states when a run is selected.
+      responses:
+        '200':
+          description: Dependency graph, including its validation state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DependencyGraph'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /workflows/{workflowId}/runs:
+    parameters:
+      - $ref: '#/components/parameters/workflowIdParam'
+    post:
+      tags: [workflow-runs]
+      operationId: runWorkflow
+      summary: Start a workflow run
+      description: |
+        Corresponds to WorkflowRunBoundary.runWorkflow(workflowId). The
+        orchestrator loads the validated DAG, creates a run, marks reachable
+        jobs pending and executes them in dependency order. Jobs depending on
+        a failed job are skipped; independent branches continue.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowRunRequest'
+      responses:
+        '202':
+          description: Workflow run created and execution started.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowRun'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    get:
+      tags: [workflow-runs]
+      operationId: listWorkflowRuns
+      summary: List runs of a workflow
+      responses:
+        '200':
+          description: Workflow runs, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WorkflowRun'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /workflow-runs/{runId}:
+    parameters:
+      - $ref: '#/components/parameters/runIdParam'
+    get:
+      tags: [workflow-runs]
+      operationId: getWorkflowRun
+      summary: View a workflow run
+      description: |
+        Returns general run information, its state, job states and links to
+        logs and artifacts. The run itself is not modified.
+      responses:
+        '200':
+          description: Workflow run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowRun'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /workflow-runs/{runId}/jobs:
+    parameters:
+      - $ref: '#/components/parameters/runIdParam'
+    get:
+      tags: [workflow-runs]
+      operationId: listWorkflowRunJobs
+      summary: List job states of a workflow run
+      responses:
+        '200':
+          description: Jobs belonging to the run and their states.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WorkflowJobState'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /job-runs:
+    post:
+      tags: [job-runs]
+      operationId: runJob
+      summary: Run a single job directly
+      description: |
+        Corresponds to JobRunBoundary.runJob(jobId, context). The job
+        definition and context are frozen, the script revision is pinned, a
+        workspace is prepared, inputs are resolved and staged, the script is
+        executed, outputs are validated and published as artifacts, and the
+        final state is persisted. A rejected request returns a request error
+        instead of creating a run.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobRunRequest'
+      responses:
+        '202':
+          description: Job run created and execution started.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobRun'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /job-runs/{runId}:
+    parameters:
+      - $ref: '#/components/parameters/runIdParam'
+    get:
+      tags: [job-runs]
+      operationId: getJobRun
+      summary: View the result of a job run
+      description: Corresponds to JobRunBoundary.showResult(run) / showRequestError(reason).
+      responses:
+        '200':
+          description: Job run with its terminal state, result or failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobRun'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /job-runs/{runId}/log:
+    parameters:
+      - $ref: '#/components/parameters/runIdParam'
+    get:
+      tags: [logs]
+      operationId: getJobLog
+      summary: Read captured log entries of a job run
+      description: |
+        Entries are read by byte offset while the run is active and are fully
+        reconciled when log collection finishes. Pending or skipped jobs can
+        have an empty log.
+      parameters:
+        - name: offset
+          in: query
+          description: Byte offset from which to read; defaults to 0.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: limit
+          in: query
+          description: Maximum number of entries to return.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 200
+      responses:
+        '200':
+          description: Log page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogPage'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /job-runs/{runId}/artifacts:
+    parameters:
+      - $ref: '#/components/parameters/runIdParam'
+    get:
+      tags: [artifacts]
+      operationId: listJobRunArtifacts
+      summary: List artifacts published by a job run
+      responses:
+        '200':
+          description: Published artifacts with metadata and availability.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Artifact'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /artifacts/{artifactId}:
+    parameters:
+      - $ref: '#/components/parameters/artifactIdParam'
+    get:
+      tags: [artifacts]
+      operationId: getArtifact
+      summary: View artifact metadata
+      description: |
+        Shows name, type, producing job run and availability. An optional
+        output that was not produced has no artifact.
+      responses:
+        '200':
+          description: Artifact metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Artifact'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /artifacts/{artifactId}/content:
+    parameters:
+      - $ref: '#/components/parameters/artifactIdParam'
+    get:
+      tags: [artifacts]
+      operationId: downloadArtifact
+      summary: Retrieve artifact content
+      description: |
+        Returns the stored value as JSON for a value artifact or the stored
+        file for a file artifact.
+      responses:
+        '200':
+          description: Artifact content.
+          content:
+            application/json:
+              schema: {}
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+components:
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Reserved for the future users and roles feature. Not applied globally
+        because authorization is outside the current core model.
+
+  parameters:
+    scriptNameParam:
+      name: scriptName
+      in: path
+      required: true
+      description: Unique registration name of a script.
+      schema:
+        type: string
+    jobIdParam:
+      name: jobId
+      in: path
+      required: true
+      description: Job definition identifier.
+      schema:
+        type: string
+    inputNameParam:
+      name: inputName
+      in: path
+      required: true
+      description: Input parameter name local to the job.
+      schema:
+        type: string
+    outputNameParam:
+      name: outputName
+      in: path
+      required: true
+      description: Output parameter name local to the job.
+      schema:
+        type: string
+    environmentIdParam:
+      name: environmentId
+      in: path
+      required: true
+      description: Execution environment identifier.
+      schema:
+        type: string
+    namespaceParam:
+      name: namespace
+      in: path
+      required: true
+      description: Namespace that owns variables and external files.
+      schema:
+        type: string
+    variableNameParam:
+      name: variableName
+      in: path
+      required: true
+      description: Variable name unique inside the namespace.
+      schema:
+        type: string
+    fileNameParam:
+      name: fileName
+      in: path
+      required: true
+      description: Registration name of an external input file.
+      schema:
+        type: string
+    workflowIdParam:
+      name: workflowId
+      in: path
+      required: true
+      description: Workflow definition identifier.
+      schema:
+        type: string
+    runIdParam:
+      name: runId
+      in: path
+      required: true
+      description: Identifier of a workflow run or a standalone job run.
+      schema:
+        type: string
+    artifactIdParam:
+      name: artifactId
+      in: path
+      required: true
+      description: Immutable published artifact identifier.
+      schema:
+        type: string
+
+  responses:
+    NotFound:
+      description: The requested resource does not exist.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: Name already used, or the resource is referenced by another job.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ValidationFailed:
+      description: Definition is invalid or incompatible types/sources were declared.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: Stable error code, for example JOB_NAME_CONFLICT or INPUT_SOURCE_INVALID.
+        message:
+          type: string
+          description: Explanation that can be shown to the user.
+        step:
+          type: string
+          description: Scenario step at which the error occurred, when known.
+        details:
+          type: array
+          items:
+            $ref: '#/components/schemas/ErrorDetail'
+        traceId:
+          type: string
+          description: Correlation identifier for diagnostics.
+
+    ErrorDetail:
+      type: object
+      properties:
+        field:
+          type: string
+          description: Name of the offending field, input or output.
+        jobId:
+          type: string
+          nullable: true
+        reason:
+          type: string
+        expected:
+          type: string
+
+    Script:
+      type: object
+      required: [scriptId, name]
+      properties:
+        scriptId:
+          type: string
+          description: Registered script identity.
+        name:
+          type: string
+          description: Unique registration name used by job definitions.
+        latestRevision:
+          type: integer
+          description: Highest registered revision number.
+        entryPoint:
+          type: string
+          description: Default callable used as script entry point.
+        storageRef:
+          type: string
+          description: Location of the stored script content.
+        revisions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScriptRevision'
+
+    ScriptRevision:
+      type: object
+      required: [id, scriptId, revision, storageRef, checksum]
+      properties:
+        id:
+          type: string
+          description: Immutable pinned snapshot identity.
+        scriptId:
+          type: string
+        revision:
+          type: integer
+          description: Exact registered revision; the orchestrator never silently uses latest.
+        storageRef:
+          type: string
+          description: Location of this revision's content.
+        checksum:
+          type: string
+          description: Verified content checksum used again after copying into the workspace.
+        entryPoint:
+          type: string
+
+    JobDraft:
+      type: object
+      required: [scriptName]
+      properties:
+        name:
+          type: string
+          description: Display name of the job.
+        scriptName:
+          type: string
+          description: Name of a registered script selected for the job.
+        scriptRef:
+          type: string
+          description: Exact script registration name/revision reference.
+        environmentRef:
+          type: string
+          description: Optional execution environment reference.
+        timeoutSeconds:
+          type: integer
+          minimum: 1
+          description: Configured execution time limit.
+        inputs:
+          type: array
+          items:
+            $ref: '#/components/schemas/InputParameter'
+        outputs:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutputParameter'
+
+    Job:
+      type: object
+      required: [id, scriptName, revision]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        scriptName:
+          type: string
+        revision:
+          type: integer
+          description: Current configuration revision.
+        environmentRef:
+          type: string
+          nullable: true
+        timeoutSeconds:
+          type: integer
+          minimum: 1
+        inputs:
+          type: array
+          items:
+            $ref: '#/components/schemas/InputParameter'
+        outputs:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutputParameter'
+        createdAt:
+          type: string
+          format: date-time
+
+    JobRevision:
+      type: object
+      required: [id, jobId, revision, scriptRef]
+      description: Immutable definition captured for one run.
+      properties:
+        id:
+          type: string
+        jobId:
+          type: string
+        revision:
+          type: integer
+        scriptRef:
+          type: string
+          description: Exact script revision selected for the run.
+        environmentRef:
+          type: string
+          nullable: true
+        timeoutSeconds:
+          type: integer
+          minimum: 1
+        capturedAt:
+          type: string
+          format: date-time
+
+    InputParameter:
+      type: object
+      required: [name, sourceKind]
+      description: |
+        Input declaration. sourceKind=jobOutput establishes a dependency when
+        the referenced output has exactly one producing job.
+      properties:
+        name:
+          type: string
+          description: Name used by the script through the SDK; unique within the job inputs.
+        sourceKind:
+          type: string
+          enum: [literal, variable, externalFile, jobOutput]
+        sourceRef:
+          type: string
+          nullable: true
+          description: |
+            Address of the source: namespace/name for variables and files,
+            jobId/outputName for another job's output.
+        sourceValue:
+          type: string
+          nullable: true
+          description: |
+            JSON-encoded configured literal value. An explicitly present null
+            is represented by null rather than by an omitted property.
+        required:
+          type: boolean
+          default: true
+        schemaRef:
+          type: string
+          nullable: true
+          description: Optional semantic validation contract.
+
+    OutputParameter:
+      type: object
+      required: [name]
+      description: Output declaration registered by the script through the SDK.
+      properties:
+        name:
+          type: string
+          description: Name used when registering the result; unique within the job outputs.
+        required:
+          type: boolean
+          default: false
+          description: A missing required output fails the run; an absent optional output is allowed.
+        schemaRef:
+          type: string
+          nullable: true
+          description: Optional output validation contract.
+
+    ExecutionEnvironment:
+      type: object
+      required: [id, revision, pythonExecutable]
+      description: Versioned Python environment selection recorded per run.
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        pythonExecutable:
+          type: string
+          description: Selected Python interpreter path.
+        dependencySpecRef:
+          type: string
+          nullable: true
+          description: Reference to the dependency specification used for verification.
+
+    NamespaceVariable:
+      type: object
+      required: [name, type]
+      properties:
+        namespace:
+          type: string
+          readOnly: true
+        name:
+          type: string
+        type:
+          type: string
+          description: Type tag used to check that the value matches the declaration.
+        value:
+          type: string
+          nullable: true
+          description: JSON-encoded value stored for this variable.
+        referencedBy:
+          type: array
+          readOnly: true
+          items:
+            type: string
+          description: Job input references that would block deletion.
+
+    ExternalFile:
+      type: object
+      required: [name, storageRef]
+      properties:
+        namespace:
+          type: string
+          readOnly: true
+        name:
+          type: string
+        storageRef:
+          type: string
+        checksum:
+          type: string
+        sizeBytes:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    WorkflowConfigurationRequest:
+      type: object
+      required: [yaml]
+      properties:
+        name:
+          type: string
+          description: Optional display name for the workflow.
+        yaml:
+          type: string
+          description: |
+            Declarative workflow configuration: external dependencies, list of
+            jobs with input/output artifacts and Python file paths, optional
+            parameter dictionaries, and start/finish jobs.
+
+    WorkflowDefinition:
+      type: object
+      description: Structured view of the declarative configuration.
+      properties:
+        apiVersion:
+          type: string
+        name:
+          type: string
+        externalDependencies:
+          type: array
+          items:
+            type: string
+          description: External inputs supplied at run time rather than produced by jobs.
+        jobs:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkflowJobDefinition'
+        start:
+          type: string
+          description: Entry job of the workflow.
+        finish:
+          type: array
+          items:
+            type: string
+          description: Exit jobs of the workflow.
+
+    WorkflowJobDefinition:
+      type: object
+      required: [id, scriptName]
+      properties:
+        id:
+          type: string
+        scriptName:
+          type: string
+          description: Python file or registered script used by the job.
+        environmentRef:
+          type: string
+        timeoutSeconds:
+          type: integer
+          minimum: 1
+        parameters:
+          type: object
+          additionalProperties: {}
+          description: Optional parameter dictionary for the job.
+        inputs:
+          type: array
+          items:
+            $ref: '#/components/schemas/InputParameter'
+        outputs:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutputParameter'
+
+    Workflow:
+      type: object
+      required: [id, revision]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        revision:
+          type: integer
+        definition:
+          $ref: '#/components/schemas/WorkflowDefinition'
+        dagStatus:
+          type: string
+          enum: [notBuilt, valid, invalid]
+          description: Whether the stored dependency graph matches this revision.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    WorkflowDetails:
+      allOf:
+        - $ref: '#/components/schemas/Workflow'
+        - type: object
+          required: [yaml]
+          properties:
+            yaml:
+              type: string
+              description: Original YAML text of the current workflow revision.
+
+    DependencyGraph:
+      type: object
+      required: [workflowId, valid]
+      description: Directed acyclic graph derived from declared input/output references.
+      properties:
+        workflowId:
+          type: string
+        workflowRevision:
+          type: integer
+        builtAt:
+          type: string
+          format: date-time
+        valid:
+          type: boolean
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/DAGNode'
+        edges:
+          type: array
+          items:
+            $ref: '#/components/schemas/DAGDependency'
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/DAGError'
+
+    DAGNode:
+      type: object
+      required: [jobId]
+      properties:
+        jobId:
+          type: string
+        kind:
+          type: string
+          enum: [job, start, finish]
+        state:
+          type: string
+          enum: [pending, running, success, failed, skipped]
+          description: Present when the graph is viewed for a workflow run.
+
+    DAGDependency:
+      type: object
+      required: [producerId, consumerId]
+      description: Edge from the job producing an output to the job consuming it.
+      properties:
+        producerId:
+          type: string
+        consumerId:
+          type: string
+        outputName:
+          type: string
+        artifactId:
+          type: string
+          nullable: true
+          description: Published artifact of a completed producer, when available.
+
+    DAGError:
+      type: object
+      required: [kind, reason]
+      properties:
+        kind:
+          type: string
+          enum: [missingProducer, ambiguousProducer, invalidReference, cycle]
+        jobId:
+          type: string
+          nullable: true
+        inputName:
+          type: string
+          nullable: true
+        jobsInCycle:
+          type: array
+          items:
+            type: string
+        reason:
+          type: string
+
+    WorkflowRunRequest:
+      type: object
+      properties:
+        startJob:
+          type: string
+          description: Optional entry job; defaults to the workflow start job.
+        finishJobs:
+          type: array
+          items:
+            type: string
+          description: Optional selected exit jobs.
+        variables:
+          type: object
+          additionalProperties: {}
+          description: Run variable overrides added to the frozen context.
+        artifactBindings:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArtifactBinding'
+          description: Upstream artifacts supplied to the selected start job.
+        timeoutSeconds:
+          type: integer
+          minimum: 1
+
+    WorkflowRun:
+      type: object
+      required: [id, workflowId, state]
+      properties:
+        id:
+          type: string
+        workflowId:
+          type: string
+        workflowRevision:
+          type: integer
+        state:
+          type: string
+          enum: [pending, running, success, failed]
+          description: Failed if a required job failed; success when all reachable jobs succeeded.
+        dag:
+          $ref: '#/components/schemas/DependencyGraph'
+        context:
+          $ref: '#/components/schemas/RunContext'
+        jobStates:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkflowJobState'
+        failure:
+          $ref: '#/components/schemas/RunFailure'
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+        finishedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    WorkflowJobState:
+      type: object
+      required: [jobId, state]
+      properties:
+        jobId:
+          type: string
+        runId:
+          type: string
+          nullable: true
+          description: Job run identifier, absent for pending or skipped jobs.
+        state:
+          type: string
+          enum: [pending, running, success, failed, skipped]
+        reason:
+          type: string
+          nullable: true
+          description: Skip reason when the state is skipped.
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+        finishedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    JobRunRequest:
+      type: object
+      required: [jobId, context]
+      description: Input of JobRunBoundary.runJob(jobId, context).
+      properties:
+        jobId:
+          type: string
+        context:
+          $ref: '#/components/schemas/RunContext'
+
+    JobRun:
+      type: object
+      required: [id, jobId, state]
+      description: A single attempt to execute one job.
+      properties:
+        id:
+          type: string
+        jobId:
+          type: string
+        workflowRunId:
+          type: string
+          nullable: true
+          description: Absent for a direct job run.
+        state:
+          type: string
+          enum: [pending, running, success, failed]
+        revision:
+          $ref: '#/components/schemas/JobRevision'
+        scriptRevision:
+          $ref: '#/components/schemas/ScriptRevision'
+        workspace:
+          $ref: '#/components/schemas/RunWorkspace'
+        plan:
+          $ref: '#/components/schemas/ExecutionPlan'
+        result:
+          $ref: '#/components/schemas/ExecutionResult'
+        inputs:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResolvedInput'
+        outputs:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutputRegistration'
+        artifacts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Artifact'
+        log:
+          $ref: '#/components/schemas/RunLog'
+        failure:
+          $ref: '#/components/schemas/RunFailure'
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+        finishedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    RunContext:
+      type: object
+      required: [id]
+      description: Immutable variables and upstream artifact bindings frozen for a run.
+      properties:
+        id:
+          type: string
+        workflowRunId:
+          type: string
+          nullable: true
+          description: Originating workflow run; absent for direct runs.
+        variables:
+          type: object
+          additionalProperties: {}
+        upstreamArtifacts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArtifactBinding'
+
+    ArtifactBinding:
+      type: object
+      required: [jobId, outputName, artifactId]
+      description: Exact binding of a job output to an immutable upstream artifact.
+      properties:
+        jobId:
+          type: string
+        outputName:
+          type: string
+        artifactId:
+          type: string
+        runId:
+          type: string
+          nullable: true
+
+    RunWorkspace:
+      type: object
+      required: [runId, rootPath]
+      description: Unique, non-reusable file workspace for one attempt.
+      properties:
+        runId:
+          type: string
+        rootPath:
+          type: string
+        inputPath:
+          type: string
+        workPath:
+          type: string
+        manifestPath:
+          type: string
+          description: Staged input manifest location.
+        outputManifestPath:
+          type: string
+          description: Output registration manifest location.
+
+    ExecutionPlan:
+      type: object
+      required: [runId, scriptPath, interpreter]
+      description: Prepared launch data; distinct from the execution result.
+      properties:
+        runId:
+          type: string
+        scriptPath:
+          type: string
+          description: Pinned script copied into the workspace.
+        interpreter:
+          type: string
+        arguments:
+          type: array
+          items:
+            type: string
+        workingDirectory:
+          type: string
+        environmentVariables:
+          type: object
+          additionalProperties:
+            type: string
+          description: Per-process values and manifest locations.
+        inputManifestPath:
+          type: string
+        outputManifestPath:
+          type: string
+        timeoutSeconds:
+          type: integer
+          minimum: 1
+
+    ExecutionResult:
+      type: object
+      required: [runId]
+      description: Observed process outcome; exit code zero alone does not make a run successful.
+      properties:
+        runId:
+          type: string
+        exitCode:
+          type: integer
+          nullable: true
+        timedOut:
+          type: boolean
+          default: false
+        processError:
+          type: string
+          nullable: true
+          description: Launch or observation error.
+        streamsDrained:
+          type: boolean
+          default: false
+        finishedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    ResolvedInput:
+      type: object
+      required: [name, kind]
+      description: Actual staged input snapshot for one run.
+      properties:
+        name:
+          type: string
+        sourceRef:
+          type: string
+          nullable: true
+        kind:
+          type: string
+          enum: [json, file]
+        value:
+          type: string
+          nullable: true
+          description: JSON-encoded value for json inputs; absent for file inputs.
+        artifactRef:
+          type: string
+          nullable: true
+        localPath:
+          type: string
+          nullable: true
+          description: Staged file location for file inputs.
+        sourceRunId:
+          type: string
+          nullable: true
+          description: Producing run provenance for artifact inputs.
+        checksum:
+          type: string
+          nullable: true
+
+    OutputRegistration:
+      type: object
+      required: [name, source]
+      description: SDK declaration of an output value or file source, before publication.
+      properties:
+        name:
+          type: string
+        source:
+          type: string
+          description: JSON-encoded registered value or a relative file path.
+        registeredAt:
+          type: string
+          format: date-time
+
+    Artifact:
+      type: object
+      required: [id, producerRunId, outputName, kind]
+      description: Immutable published output of a job run.
+      properties:
+        id:
+          type: string
+        producerRunId:
+          type: string
+        outputName:
+          type: string
+        kind:
+          type: string
+          enum: [value, file]
+        value:
+          type: string
+          nullable: true
+          description: JSON-encoded content of a value artifact.
+        storageRef:
+          type: string
+          nullable: true
+          description: Published location of a file artifact; never a scratch workspace path.
+        checksum:
+          type: string
+        available:
+          type: boolean
+          default: true
+          description: False when the artifact was registered but its content is no longer retrievable.
+        createdAt:
+          type: string
+          format: date-time
+
+    RunLog:
+      type: object
+      required: [runId, complete]
+      description: Log metadata including the byte cursor and collection outcome.
+      properties:
+        runId:
+          type: string
+        storagePath:
+          type: string
+        readOffset:
+          type: integer
+          minimum: 0
+        sizeBytes:
+          type: integer
+          minimum: 0
+        complete:
+          type: boolean
+          default: false
+          description: True only after the final read was drained without error.
+        collectionError:
+          type: string
+          nullable: true
+
+    LogEntry:
+      type: object
+      required: [offset, stream, message]
+      properties:
+        offset:
+          type: integer
+          minimum: 0
+        timestamp:
+          type: string
+          format: date-time
+        stream:
+          type: string
+          enum: [stdout, stderr, orchestrator]
+        message:
+          type: string
+
+    LogPage:
+      type: object
+      required: [runId, entries, complete]
+      properties:
+        runId:
+          type: string
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/LogEntry'
+        nextOffset:
+          type: integer
+          minimum: 0
+        complete:
+          type: boolean
+        collectionError:
+          type: string
+          nullable: true
+
+    RunFailure:
+      type: object
+      required: [runId, step, code, message]
+      description: Structured diagnostic of a failed attempt; the first cause is preserved.
+      properties:
+        runId:
+          type: string
+        step:
+          type: string
+          description: Scenario step where the failure occurred.
+        code:
+          type: string
+        message:
+          type: string
+        inputName:
+          type: string
+          nullable: true
+        occurredAt:
+          type: string
+          format: date-time
+        secondaryErrors:
+          type: array
+          items:
+            type: string
+          description: Stop, log and cleanup errors appended without replacing the first cause.
