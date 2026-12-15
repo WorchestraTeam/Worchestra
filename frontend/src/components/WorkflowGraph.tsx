@@ -45,25 +45,43 @@ export default function WorkflowGraph({ graph, error }: Props) {
         <Workflow className="size-8 text-muted-foreground" />
         <p className="font-medium">{graph ? "No jobs in graph" : "Graph not available yet"}</p>
         <p className="text-sm text-muted-foreground">
-          {graph ? "The graph returned by the server is empty." : "The graph will appear when DAG data is available from the backend."}
+          {graph ? "The graph returned by the server is empty." : "Build the DAG to visualize the workflow dependencies."}
         </p>
       </div>
     );
   }
 
-  // Arrange nodes visually; connectivity is supplied by the caller.
-  const nodes: Node[] = graph.jobs.map((job, index) => ({
-    id: job.id,
-    position: { x: (index % 3) * 240, y: Math.floor(index / 3) * 150 },
-    data: { label: job.status ? `${job.label} · ${job.status}` : job.label },
-    style: {
-      width: 200,
-      borderColor: job.status ? statusColors[job.status] : "var(--border)",
-      background: "var(--card)",
-      color: "var(--card-foreground)",
-      borderRadius: 8,
-    },
-  }));
+  // The backend supplies jobs in topological order.
+  // Assign visual layers only; dependency validation stays on the backend.
+  const levels = new Map<string, number>();
+  const layers = new Map<number, string[]>();
+
+  for (const job of graph.jobs) {
+    const level = graph.links
+      .filter(link => link.target === job.id)
+      .reduce((depth, link) => Math.max(depth, (levels.get(link.source) ?? 0) + 1), 0);
+    levels.set(job.id, level);
+    const layer = layers.get(level) ?? [];
+    layer.push(job.id);
+    layers.set(level, layer);
+  }
+
+  const nodes: Node[] = graph.jobs.map(job => {
+    const level = levels.get(job.id) ?? 0;
+    const layer = layers.get(level) ?? [];
+    return {
+      id: job.id,
+      position: { x: (layer.indexOf(job.id) - (layer.length - 1) / 2) * 260, y: level * 150 },
+      data: { label: job.status ? `${job.label} · ${job.status}` : job.label },
+      style: {
+        width: 200,
+        borderColor: job.status ? statusColors[job.status] : "var(--border)",
+        background: "var(--card)",
+        color: "var(--card-foreground)",
+        borderRadius: 8,
+      },
+    };
+  });
 
   const edges: Edge[] = graph.links.map(link => ({
     ...link,

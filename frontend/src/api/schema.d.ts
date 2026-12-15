@@ -40,6 +40,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workflows/{workflowId}/dag": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Dag */
+        get: operations["getDAG"];
+        put?: never;
+        /** Build Dag */
+        post: operations["buildDAG"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{workflowId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Workflow Runs */
+        get: operations["listWorkflowRuns"];
+        put?: never;
+        /** Start Workflow Run */
+        post: operations["runWorkflow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflow-runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Workflow Run */
+        get: operations["getWorkflowRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflow-runs/{runId}/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Workflow Run Jobs */
+        get: operations["listWorkflowRunJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/scripts": {
         parameters: {
             query?: never;
@@ -113,14 +183,82 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ArtifactBinding */
+        ArtifactBinding: {
+            /** Jobid */
+            jobId: string;
+            /** Outputname */
+            outputName: string;
+            /** Artifactid */
+            artifactId: string;
+            /** Runid */
+            runId?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
         /** Body_uploadScript */
         Body_uploadScript: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
             /** Name */
             name?: string | null;
             /** Entrypoint */
             entryPoint?: string | null;
+        };
+        /** DAGDependency */
+        DAGDependency: {
+            /** Producerid */
+            producerId: string;
+            /** Consumerid */
+            consumerId: string;
+            /** Outputname */
+            outputName: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** DAGError */
+        DAGError: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "missingProducer" | "ambiguousProducer" | "invalidReference" | "cycle";
+            /** Reason */
+            reason: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** DAGNode */
+        DAGNode: {
+            /** Jobid */
+            jobId: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** DependencyGraph */
+        DependencyGraph: {
+            /** Workflowid */
+            workflowId: string;
+            /** Workflowrevision */
+            workflowRevision: number;
+            /**
+             * Builtat
+             * Format: date-time
+             */
+            builtAt: string;
+            /** Valid */
+            valid: boolean;
+            /** Nodes */
+            nodes?: components["schemas"]["DAGNode"][];
+            /** Edges */
+            edges?: components["schemas"]["DAGDependency"][];
+            /** Errors */
+            errors?: components["schemas"]["DAGError"][];
+        } & {
+            [key: string]: unknown;
         };
         /** ErrorDetail */
         ErrorDetail: {
@@ -190,6 +328,34 @@ export interface components {
             required: boolean;
             /** Schemaref */
             schemaRef?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** RunContext */
+        RunContext: {
+            /** Id */
+            id: string;
+            /** Workflowrunid */
+            workflowRunId?: string | null;
+            /** Variables */
+            variables?: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+            /** Upstreamartifacts */
+            upstreamArtifacts?: components["schemas"]["ArtifactBinding"][];
+        } & {
+            [key: string]: unknown;
+        };
+        /** RunFailure */
+        RunFailure: {
+            /** Runid */
+            runId: string;
+            /** Step */
+            step: string;
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
         } & {
             [key: string]: unknown;
         };
@@ -267,11 +433,6 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
-        /** WorkflowDetails */
-        WorkflowDetails: components["schemas"]["Workflow"] & {
-            /** Original YAML text of the current workflow revision. */
-            yaml: string;
-        };
         /** WorkflowConfigurationRequest */
         WorkflowConfigurationRequest: {
             /** Name */
@@ -298,6 +459,38 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** WorkflowDetails */
+        WorkflowDetails: {
+            /** Id */
+            id: string;
+            /** Revision */
+            revision: number;
+            /** Name */
+            name?: string;
+            definition?: components["schemas"]["WorkflowDefinition"];
+            /**
+             * Dagstatus
+             * @enum {string}
+             */
+            dagStatus?: "notBuilt" | "valid" | "invalid";
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt?: string;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt?: string;
+            /**
+             * Yaml
+             * @description Original YAML text of the current workflow revision.
+             */
+            yaml: string;
+        } & {
+            [key: string]: unknown;
+        };
         /** WorkflowJobDefinition */
         WorkflowJobDefinition: {
             /** Id */
@@ -316,6 +509,68 @@ export interface components {
             inputs?: components["schemas"]["InputParameter"][];
             /** Outputs */
             outputs?: components["schemas"]["OutputParameter"][];
+        } & {
+            [key: string]: unknown;
+        };
+        /** WorkflowJobState */
+        WorkflowJobState: {
+            /** Jobid */
+            jobId: string;
+            /** Runid */
+            runId?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "running" | "success" | "failed" | "skipped";
+            /** Reason */
+            reason?: string | null;
+            /** Startedat */
+            startedAt?: string | null;
+            /** Finishedat */
+            finishedAt?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** WorkflowRun */
+        WorkflowRun: {
+            /** Id */
+            id: string;
+            /** Workflowid */
+            workflowId: string;
+            /** Workflowrevision */
+            workflowRevision: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "running" | "success" | "failed";
+            dag: components["schemas"]["DependencyGraph"];
+            context: components["schemas"]["RunContext"];
+            /** Jobstates */
+            jobStates: components["schemas"]["WorkflowJobState"][];
+            failure?: components["schemas"]["RunFailure"];
+            /** Startedat */
+            startedAt?: string | null;
+            /** Finishedat */
+            finishedAt?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** WorkflowRunRequest */
+        WorkflowRunRequest: {
+            /** Startjob */
+            startJob?: string;
+            /** Finishjobs */
+            finishJobs?: string[];
+            /** Variables */
+            variables?: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+            /** Artifactbindings */
+            artifactBindings?: components["schemas"]["ArtifactBinding"][];
+            /** Timeoutseconds */
+            timeoutSeconds?: number;
         } & {
             [key: string]: unknown;
         };
@@ -387,7 +642,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -427,7 +682,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -471,13 +726,284 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getDAG: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DependencyGraph"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    buildDAG: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DependencyGraph"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DependencyGraph"];
+                };
+            };
+        };
+    };
+    listWorkflowRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRun"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WorkflowRunRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRun"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getWorkflowRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRun"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listWorkflowRunJobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowJobState"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -533,7 +1059,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;

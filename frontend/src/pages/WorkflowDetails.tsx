@@ -3,10 +3,11 @@ import type { FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { components } from "@/api/schema";
 import { Link, useParams } from "react-router";
-import { ArrowLeft, LoaderCircle, Pencil } from "lucide-react";
+import { ArrowLeft, LoaderCircle, Pencil, Workflow as WorkflowIcon } from "lucide-react";
 
 import { api } from "@/api/client";
 import WorkflowGraph from "@/components/WorkflowGraph";
+import type { GraphData } from "@/components/WorkflowGraph";
 import { getApiErrorMessage } from "@/lib/api-error";
 
 import { Button } from "@/components/ui/button";
@@ -86,6 +87,30 @@ export default function WorkflowDetails() {
   );
 }
 type Workflow = components["schemas"]["WorkflowDetails"];
+type DependencyGraph = components["schemas"]["DependencyGraph"];
+
+const DAG_PATH = "/v1/workflows/{workflowId}/dag";
+
+function toGraphData(dag: DependencyGraph): GraphData {
+  return {
+    jobs: (dag.nodes ?? []).map(node => ({
+      id: node.jobId,
+      label: node.jobId,
+    })),
+    links: (dag.edges ?? []).map(edge => ({
+      id: JSON.stringify([edge.producerId, edge.consumerId, edge.outputName]),
+      source: edge.producerId,
+      target: edge.consumerId,
+      label: edge.outputName,
+    })),
+  };
+}
+
+function isInvalidDag(error: unknown): boolean {
+  return typeof error === "object" && error !== null &&
+    "valid" in error && error.valid === false &&
+    "errors" in error && Array.isArray(error.errors);
+}
 
 function WorkflowContent({ workflow }: { workflow: Workflow }) {
   const queryClient = useQueryClient();
@@ -93,12 +118,36 @@ function WorkflowContent({ workflow }: { workflow: Workflow }) {
   const [name, setName] = useState("");
   const [yaml, setYaml] = useState("");
   const [saved, setSaved] = useState(false);
+
+  const dagParams = { params: { path: { workflowId: workflow.id } } };
+  const hasDag = workflow.dagStatus === "valid" || workflow.dagStatus === "invalid";
+  const dagQuery = api.useQuery("get", DAG_PATH, dagParams, {
+    enabled: hasDag,
+    retry: false,
+  });
+  const dag = hasDag && dagQuery.data?.workflowRevision === workflow.revision
+    ? dagQuery.data
+    : undefined;
+
+  const buildDag = api.useMutation("post", DAG_PATH, {
+    // The backend saves both valid DAGs and invalid DAGs (HTTP 422).
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["get", "/v1/workflows"] }),
+        queryClient.invalidateQueries({ queryKey: ["get", "/v1/workflows/{workflowId}"] }),
+      ]);
+      await queryClient.invalidateQueries({ queryKey: ["get", DAG_PATH] });
+    },
+  });
+
   const update = api.useMutation("put", "/v1/workflows/{workflowId}", {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["get", "/v1/workflows"] }),
         queryClient.invalidateQueries({ queryKey: ["get", "/v1/workflows/{workflowId}"] }),
       ]);
+      await queryClient.invalidateQueries({ queryKey: ["get", DAG_PATH] });
+      buildDag.reset();
       setEditing(false);
       setSaved(true);
     },
@@ -126,8 +175,8 @@ function WorkflowContent({ workflow }: { workflow: Workflow }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl font-semibold">{workflow.name || workflow.id}</h2>
         <div className="flex items-center gap-2">
-          <Badge variant="secondary">{workflow.dagStatus ?? "unknown"}</Badge>
-          <Button variant="outline" onClick={beginEditing} disabled={editing || typeof workflow.yaml !== "string"}>
+          <Badge variant={workflow.dagStatus === "invalid" ? "destructive" : "secondary"}>{workflow.dagStatus ?? "unknown"}</Badge>
+          <Button variant="outline" onClick={beginEditing} disabled={editing || buildDag.isPending || typeof workflow.yaml !== "string"}>
             <Pencil className="size-4" /> Edit workflow
           </Button>
         </div>
@@ -178,8 +227,63 @@ function WorkflowContent({ workflow }: { workflow: Workflow }) {
         </pre></CardContent>
       </Card>}
       <Card>
-        <CardHeader><CardTitle>Workflow graph</CardTitle></CardHeader>
-        <CardContent><WorkflowGraph /></CardContent>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <CardTitle>Workflow graph</CardTitle>
+            <Button
+              type="button"
+              disabled={editing || update.isPending || buildDag.isPending}
+              onClick={() => buildDag.mutate(dagParams)}
+            >
+              {buildDag.isPending
+                ? <LoaderCircle className="size-4 animate-spin" />
+                : <WorkflowIcon className="size-4" />}
+              {hasDag ? "Rebuild DAG" : "Build DAG"}
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {buildDag.isError && !isInvalidDag(buildDag.error) && (
+            <Alert variant="destructive">
+              <AlertTitle>Unable to build DAG</AlertTitle>
+              <AlertDescription className="whitespace-pre-wrap">
+                {getApiErrorMessage(buildDag.error)}
+              </AlertDescription>
+            </Alert>
+          )}
+          {buildDag.isPending || (hasDag && !dag && dagQuery.isFetching) ? (
+            <div className="flex items-center justify-center gap-2 py-12 text-muted-foreground">
+              <LoaderCircle className="size-5 animate-spin" />
+              {buildDag.isPending ? "Building DAG..." : "Loading DAG..."}
+            </div>
+          ) : hasDag && dagQuery.isError ? (
+            <Alert variant="destructive">
+              <AlertTitle>Unable to load DAG</AlertTitle>
+              <AlertDescription>{getApiErrorMessage(dagQuery.error)}</AlertDescription>
+              <Button variant="outline" size="sm" onClick={() => dagQuery.refetch()}>
+                Retry
+              </Button>
+            </Alert>
+          ) : dag && !dag.valid ? (
+            <Alert variant="destructive">
+              <AlertTitle>Invalid DAG</AlertTitle>
+              <AlertDescription>
+                {dag.errors?.length ? (
+                  <ul className="list-disc space-y-1 pl-4">
+                    {dag.errors.map((error, index) => (
+                      <li key={index}>{error.kind}: {error.reason}</li>
+                    ))}
+                  </ul>
+                ) : "Check the workflow dependencies."}
+              </AlertDescription>
+            </Alert>
+          ) : (
+            <WorkflowGraph
+              key={dag?.builtAt ?? workflow.revision}
+              graph={dag ? toGraphData(dag) : undefined}
+            />
+          )}
+        </CardContent>
       </Card>
       <Card>
         <CardHeader><CardTitle>Jobs</CardTitle></CardHeader>
