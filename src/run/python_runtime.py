@@ -21,7 +21,17 @@ class LogCollectionError(OSError):
 
 @contextmanager
 def start_execution(plan: ExecutionPlan) -> Generator[subprocess.Popen[bytes], None, None]:
-    command = [str(plan.interpreter), "-u", str(plan.script_path), *plan.arguments]
+    command = [str(plan.interpreter), "-u"]
+    if plan.entry_point:
+        command.extend([
+            "-c",
+            "import runpy, sys\n"
+            "name = sys.argv[1]\n"
+            "del sys.argv[:2]\n"
+            "runpy.run_path(sys.argv[0])[name]()",
+            plan.entry_point,
+        ])
+    command.extend([str(plan.script_path), *plan.arguments])
     env = {
         **os.environ,
         **plan.environment,

@@ -8,6 +8,7 @@ from src.run.log_collector import LOG_PATH
 class ExecutionPlan(BaseModel, frozen=True, extra="forbid"):
     workspace: Path
     script_path: Path
+    entry_point: str | None = None
     interpreter: Path
     environment: dict[str, str]
     timeout_seconds: int = Field(gt=0)

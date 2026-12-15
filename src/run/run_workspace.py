@@ -26,8 +26,9 @@ def copy_input_file(input_path: Path, workspace: Path, *, slot: int) -> Path:
     return copyfile(input_path, directory / input_path.name)
 
 
-def copy_script_to_workspace(script_path: Path, workspace: Path) -> Path:
-    expected = checksum(script_path)
+def copy_script_to_workspace(script_path: Path, workspace: Path, expected: str | None = None) -> Path:
+    if expected is None:
+        expected = checksum(script_path)
     script_dir = workspace / "meta" / "script"
     with TemporaryDirectory(dir=script_dir.parent) as temporary_dir:
         staged = copyfile(script_path, Path(temporary_dir) / script_path.name)

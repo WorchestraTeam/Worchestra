@@ -1,10 +1,11 @@
 import logging
+from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from src.common.generated.models import Job, JobRun, JobRunState, LogPage, RunContext, RunFailure
+from src.common.generated.models import Job, JobRun, JobRunState, LogPage, RunContext, RunFailure, ScriptRevision
 from src.job.job_run_store import JobRunStore
 from src.run.artifact_store import ArtifactStore
 from src.run.log_collector import LOG_PATH, create_log_file, log_orchestrator_error, read_log_page
@@ -26,6 +27,7 @@ class JobRunner:
         artifacts_dir: Path | None = None,
         python_executable: Path | None = None,
         environment: dict[str, str] | None = None,
+        resolve_script: Callable[[str], ScriptRevision] | None = None,
     ):
         self.store = store
         self.runs_dir = runs_dir.resolve()
@@ -33,19 +35,23 @@ class JobRunner:
         self.artifact_store = ArtifactStore(store, artifacts_dir or self.runs_dir.parent / "artifacts")
         self.python_executable = python_executable
         self.environment = dict(environment or {})
+        self.resolve_script = resolve_script
         self.executor = ThreadPoolExecutor(thread_name_prefix="job")
 
     def start(self, job: Job, context: RunContext) -> UUID:
         job = job.model_copy(deep=True)
         context = context.model_copy(deep=True)
+        script = self.resolve_script(job.script_name) if self.resolve_script else None
         run = JobRun(
             id=uuid4(), job_id=job.id, job_revision=job.revision,
             workflow_run_id=context.workflow_run_id, state=JobRunState.pending,
             started_at=None, finished_at=None, exit_code=None, artifacts=[],
         )
+        if script is not None:
+            run.script_revision_id = script.id
         self.store.create(run)
         try:
-            future = self.executor.submit(self._execute, run, job, context)
+            future = self.executor.submit(self._execute, run, job, context, script)
         except RuntimeError as error:
             self._fail(run, "start", error)
             raise
@@ -65,14 +71,14 @@ class JobRunner:
     def shutdown(self) -> None:
         self.executor.shutdown()
 
-    def _execute(self, run: JobRun, job: Job, context: RunContext) -> None:
+    def _execute(self, run: JobRun, job: Job, context: RunContext, script: ScriptRevision | None) -> None:
         step = "preparation"
         log_path = None
         try:
             workspace = create_workspace(self.runs_dir, run.id)
             log_path = create_log_file(workspace)
             plan = prepare_run(
-                job, context, workspace, base_dir=self.base_dir,
+                job, context, workspace, base_dir=self.base_dir, script=script,
                 python_executable=self.python_executable, environment=self.environment,
                 load_artifact=self.artifact_store.get_content,
             )

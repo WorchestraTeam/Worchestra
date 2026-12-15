@@ -5,8 +5,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.exceptions import HTTPException
 
+from .artifacts import router as artifacts_router
 from .database import initialize_database
 from .errors import ApiError, handle_api_error, handle_http_error, handle_request_error
+from .job_runs import router as job_runs_router
 from .scripts import router as scripts_router
 from .workflows import router as workflows_router
 
@@ -30,6 +32,8 @@ app.add_exception_handler(RequestValidationError, handle_request_error)
 app.add_exception_handler(HTTPException, handle_http_error)
 app.include_router(workflows_router, prefix="/v1")
 app.include_router(scripts_router, prefix="/v1")
+app.include_router(job_runs_router, prefix="/v1")
+app.include_router(artifacts_router, prefix="/v1")
 
 
 @app.get("/health")

@@ -10,7 +10,7 @@ from pydantic import MISSING
 from src.common.artifact_spec import ArtifactValue
 from src.common.generated.artifact_kind import ArtifactKind
 from src.common.generated.models import InputParameterSourceKind as Source
-from src.common.generated.models import ArtifactBinding, Job, RunContext
+from src.common.generated.models import ArtifactBinding, Job, RunContext, ScriptRevision
 from src.common.json_io import write_json_atomic
 from src.run.execution_plan import ExecutionPlan
 from src.run.run_workspace import checksum, copy_input_file, copy_script_to_workspace
@@ -47,7 +47,9 @@ def _resolve_inputs(
         elif spec.source_kind == Source.variable:
             value = variables.get(ref, MISSING)
         elif spec.source_kind == Source.external_file:
-            value = base_dir / ref
+            value = (base_dir / ref).resolve()
+            if not value.is_relative_to(base_dir.resolve()):
+                raise ValueError(f"External file outside input directory: {ref!r}")
         elif spec.source_kind == Source.job_output and ref in artifacts:
             value = load_artifact(artifacts[ref]) if load_artifact is not None else None
             if value is None:
@@ -72,6 +74,7 @@ def prepare_run(
     workspace: Path,
     *,
     base_dir: Path = Path("."),
+    script: ScriptRevision | None = None,
     python_executable: Path | None = None,
     load_artifact: LoadArtifact | None = None,
     environment: dict[str, str] | None = None,
@@ -79,12 +82,16 @@ def prepare_run(
     if job.environment_ref not in (MISSING, None, "") and python_executable is None:
         raise ValueError(f"Job {job.id!r} requires an interpreter for {job.environment_ref!r}")
 
-    inputs = _resolve_inputs(job, context, base_dir, load_artifact)
+    files_dir = base_dir / "files" if script else base_dir
+    inputs = _resolve_inputs(job, context, files_dir, load_artifact)
     declared = [] if job.outputs is MISSING else [output.name for output in job.outputs]
     if "" in declared or len(set(declared)) != len(declared):
         raise ValueError("Output names must be nonempty and unique")
 
-    script_path = copy_script_to_workspace(base_dir / job.script_name, workspace)
+    script_path = copy_script_to_workspace(
+        base_dir / (script.storage_ref if script else job.script_name),
+        workspace, script.checksum if script else None,
+    )
 
     entries: dict[str, dict[str, object]] = {}
     file_slots = count()
@@ -112,6 +119,7 @@ def prepare_run(
         workspace=workspace,
         interpreter=(python_executable or Path(sys.executable)).absolute(),
         script_path=script_path,
+        entry_point=script.entry_point if script and script.entry_point is not MISSING else None,
         environment=env,
         timeout_seconds=30 if job.timeout_seconds is MISSING else job.timeout_seconds,
     )
