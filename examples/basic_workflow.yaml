@@ -28,9 +28,11 @@ jobs:
     log_file: "setup_logs.log"
     outputs:
       flags:
-        name: "Common execution flags"
-        needed: false
+        type: dict
+        required: false
       workdir:
+        type: file
+        required: true
 
   build:
     env:
@@ -40,24 +42,54 @@ jobs:
     log_file: "build_logs.log"
     inputs:
       workdir:
+        type: file
+        required: true
+        source:
+          kind: job_output
+          job_id: setup
+          output_name: workdir
     outputs:
       errors:
-        needed: false
+        type: str
+        required: false
       lib:
+        type: file
+        required: true
 
   gui:
     virtualenv: gui
     src: "path_to_gui.py"
     inputs:
       flags:
-        needed: true
+        type: dict
+        required: true
+        source:
+          kind: job_output
+          job_id: setup
+          output_name: flags
     outputs:
       gui_exe:
+        type: file
+        required: true
 
   finalize:
     src: "path_to_finalize.py"
     inputs:
       gui_exe:
+        type: file
+        required: true
+        source:
+          kind: job_output
+          job_id: gui
+          output_name: gui_exe
       lib:
+        type: file
+        required: true
+        source:
+          kind: job_output
+          job_id: build
+          output_name: lib
     outputs:
       exe:
+        type: file
+        required: true

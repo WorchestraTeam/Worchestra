@@ -1,0 +1,3 @@
+-r requirements.txt
+datamodel-code-generator
+httpx2
