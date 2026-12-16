@@ -11,6 +11,7 @@ from .schemas import (
     WorkflowDefinition,
     WorkflowDetails,
 )
+from .workflow_format import normalize_workflow_document
 from .workflow_store import WorkflowDefinitionStore
 
 
@@ -32,13 +33,19 @@ class WorkflowDefinitionController:
         if not isinstance(configuration, dict):
             raise ApiError(422, "WORKFLOW_INVALID", "Верхний уровень YAML должен быть словарём")
         try:
-            return WorkflowDefinition.model_validate(configuration)
+            normalized = normalize_workflow_document(configuration)
+            return WorkflowDefinition.model_validate(normalized)
         except ValidationError as error:
             raise ApiError(
                 422,
                 "WORKFLOW_INVALID",
                 "Некорректная структура workflow",
                 validation_details(error.errors(), "definition"),
+            ) from error
+        except (ValueError, TypeError) as error:
+            raise ApiError(
+                422, "WORKFLOW_INVALID", "Некорректная структура workflow",
+                [ErrorDetail(field="definition", reason=str(error))],
             ) from error
 
     def save_configuration(self, request: WorkflowConfigurationRequest) -> Workflow:

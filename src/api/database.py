@@ -87,3 +87,48 @@ def initialize_database():
             )
             """
         )
+
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS workflow_dags (
+                workflow_id TEXT PRIMARY KEY,
+                revision INTEGER NOT NULL,
+                graph TEXT NOT NULL,
+                FOREIGN KEY (workflow_id, revision) REFERENCES workflow_revisions(workflow_id, revision)
+            )
+            """
+        )
+
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS workflow_runs (
+                id TEXT PRIMARY KEY,
+                workflow_id TEXT NOT NULL,
+                workflow_revision INTEGER NOT NULL,
+                graph TEXT NOT NULL,
+                options TEXT NOT NULL,
+                state TEXT NOT NULL CHECK (state IN ('pending', 'running', 'success', 'failed')),
+                started_at TEXT,
+                finished_at TEXT,
+                failure TEXT,
+                FOREIGN KEY (workflow_id, workflow_revision) REFERENCES workflow_revisions(workflow_id, revision)
+            )
+            """
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS workflow_runs_by_workflow ON workflow_runs(workflow_id)"
+        )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS workflow_run_jobs (
+                workflow_run_id TEXT NOT NULL REFERENCES workflow_runs(id),
+                job_id TEXT NOT NULL,
+                job_run_id TEXT UNIQUE,
+                state TEXT NOT NULL CHECK (state IN ('pending', 'running', 'success', 'failed', 'skipped')),
+                reason TEXT,
+                started_at TEXT,
+                finished_at TEXT,
+                PRIMARY KEY (workflow_run_id, job_id)
+            )
+            """
+        )

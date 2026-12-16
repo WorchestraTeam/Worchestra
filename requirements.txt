@@ -1,6 +1,6 @@
 fastapi
 uvicorn
-pydantic>=2,<3
+pydantic>=2.14,<3
 python-multipart
 networkx
 pyyaml

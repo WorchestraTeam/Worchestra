@@ -139,3 +139,90 @@ class Workflow(ApiModel):
 
 class WorkflowDetails(Workflow):
     yaml: str = Field(description="Original YAML text of the current workflow revision.")
+
+
+class DAGNode(ApiModel):
+    jobId: str
+
+
+class DAGDependency(ApiModel):
+    producerId: str
+    consumerId: str
+    outputName: str
+
+
+class DAGError(ApiModel):
+    kind: Literal["missingProducer", "ambiguousProducer", "invalidReference", "cycle"]
+    reason: str
+
+
+class DependencyGraph(ApiModel):
+    workflowId: str
+    workflowRevision: int
+    builtAt: datetime
+    valid: bool
+    nodes: list[DAGNode] = Field(default_factory=list)
+    edges: list[DAGDependency] = Field(default_factory=list)
+    errors: list[DAGError] = Field(default_factory=list)
+
+
+WorkflowJobStatus = Literal["pending", "running", "success", "failed", "skipped"]
+
+
+class ArtifactBinding(ApiModel):
+    nullable_fields = frozenset({"runId"})
+
+    jobId: str
+    outputName: str
+    artifactId: str
+    runId: str | None = None
+
+
+class WorkflowRunRequest(ApiModel):
+    startJob: str | None = None
+    finishJobs: list[str] | None = None
+    variables: dict[str, JsonValue] | None = None
+    artifactBindings: list[ArtifactBinding] | None = None
+    timeoutSeconds: int | None = Field(default=None, ge=1)
+
+
+class RunContext(ApiModel):
+    nullable_fields = frozenset({"workflowRunId"})
+
+    id: str
+    workflowRunId: str | None = None
+    variables: dict[str, JsonValue] = Field(default_factory=dict)
+    upstreamArtifacts: list[ArtifactBinding] = Field(default_factory=list)
+
+
+class RunFailure(ApiModel):
+    runId: str
+    step: str
+    code: str
+    message: str
+
+
+class WorkflowJobState(ApiModel):
+    nullable_fields = frozenset({"runId", "reason", "startedAt", "finishedAt"})
+
+    jobId: str
+    runId: str | None = None
+    state: WorkflowJobStatus
+    reason: str | None = None
+    startedAt: datetime | None = None
+    finishedAt: datetime | None = None
+
+
+class WorkflowRun(ApiModel):
+    nullable_fields = frozenset({"startedAt", "finishedAt"})
+
+    id: str
+    workflowId: str
+    workflowRevision: int
+    state: Literal["pending", "running", "success", "failed"]
+    dag: DependencyGraph
+    context: RunContext
+    jobStates: list[WorkflowJobState]
+    failure: RunFailure | None = None
+    startedAt: datetime | None = None
+    finishedAt: datetime | None = None
