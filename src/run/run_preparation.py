@@ -15,6 +15,9 @@ from src.common.json_io import write_json_atomic
 from src.run.execution_plan import ExecutionPlan
 from src.run.run_workspace import checksum, copy_input_file, copy_script_to_workspace
 
+DEFAULT_JOB_TIMEOUT_SECONDS = 30
+
+
 InputValue = ArtifactValue | Path | None
 LoadArtifact = Callable[[ArtifactBinding], InputValue]
 
@@ -121,7 +124,8 @@ def prepare_run(
         script_path=script_path,
         entry_point=script.entry_point if script and script.entry_point is not MISSING else None,
         environment=env,
-        timeout_seconds=30 if job.timeout_seconds is MISSING else job.timeout_seconds,
+        timeout_seconds=(DEFAULT_JOB_TIMEOUT_SECONDS
+                         if job.timeout_seconds is MISSING else job.timeout_seconds),
     )
     write_json_atomic(plan.input_manifest, {"inputs": entries})
     write_json_atomic(plan.output_manifest, {"declared": declared, "outputs": {}})

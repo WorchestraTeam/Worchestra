@@ -35,7 +35,9 @@ class WorkflowExecutor(Protocol):
 
 
 def get_workflow_executor(request: Request) -> WorkflowExecutor | None:
-    return getattr(request.app.state, "workflow_executor", None)
+    return getattr(request.state, "workflow_executor", None) or getattr(
+        request.app.state, "workflow_executor", None,
+    )
 
 
 def execute_run(execution: WorkflowExecution, executor: WorkflowExecutor) -> None:

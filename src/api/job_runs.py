@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from functools import partial
 from typing import Annotated
 from uuid import UUID
 
@@ -13,6 +14,7 @@ from . import database
 from .errors import ApiError, validation_details
 from .schemas import ErrorResponse
 from .scripts import store as scripts
+from .workflow_execution import execute_workflow
 from .workflows import controller as workflows
 
 
@@ -23,7 +25,10 @@ async def lifespan(app: FastAPI):
         JobRunStore(database.DATABASE_PATH), root / "runs", base_dir=root, resolve_script=resolve_script,
     )
     try:
-        yield {"job_runner": runner}
+        yield {
+            "job_runner": runner,
+            "workflow_executor": partial(execute_workflow, runner),
+        }
     finally:
         runner.shutdown()
 

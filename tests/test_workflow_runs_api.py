@@ -119,7 +119,8 @@ class WorkflowRunsApiTests(unittest.TestCase):
 
     def test_rejected_requests_do_not_create_runs(self):
         path = self._workflow(build=False)
-        response = self.client.post(path + "/runs")
+        with self._executor(None):
+            response = self.client.post(path + "/runs")
         self.assertEqual(response.status_code, 503, response.text)
         self.assertEqual(response.json()["code"], "WORKFLOW_EXECUTOR_UNAVAILABLE")
         with self._executor(lambda *_: self.fail("Executor should not be called")):
