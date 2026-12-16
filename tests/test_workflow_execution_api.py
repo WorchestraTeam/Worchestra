@@ -1,5 +1,8 @@
+import json
+import os
 import tempfile
 import unittest
+import venv
 from pathlib import Path
 from unittest.mock import patch
 
@@ -55,9 +58,13 @@ class WorkflowExecutionApiTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(patch("src.api.database.DATABASE_PATH", self.root / "test.db"))
+        self.environment = self.root / "demo-venv"
+        self.enterContext(patch.dict(os.environ, {
+            "WORCHESTRA_VIRTUALENVS": json.dumps({"demo": str(self.environment)}),
+        }))
         self.client = self.enterContext(TestClient(app))
 
-    def _execute(self, prepare_script=PREPARE):
+    def _execute(self, prepare_script=PREPARE, *, workflow=WORKFLOW):
         for name, script in (
             ("prepare.py", prepare_script),
             ("report.py", REPORT),
@@ -67,7 +74,7 @@ class WorkflowExecutionApiTests(unittest.TestCase):
                 "/v1/scripts", files={"file": (name, script)}, data={"entryPoint": "main"},
             )
             self.assertEqual(registration.status_code, 201, registration.text)
-        saved = self.client.post("/v1/workflows", json={"yaml": WORKFLOW})
+        saved = self.client.post("/v1/workflows", json={"yaml": workflow})
         self.assertEqual(saved.status_code, 201, saved.text)
         path = f"/v1/workflows/{saved.json()['id']}"
         dag = self.client.post(path + "/dag")
@@ -94,6 +101,26 @@ class WorkflowExecutionApiTests(unittest.TestCase):
         result = self.client.get(f"/v1/artifacts/{artifact['id']}/content")
         self.assertEqual(result.status_code, 200, result.text)
         self.assertEqual(result.json(), 42)
+
+    def test_runs_job_in_the_environment_named_in_yaml(self):
+        venv.EnvBuilder().create(self.environment)
+        workflow = WORKFLOW.replace("src: prepare.py", "src: prepare.py\n    virtualenv: demo")
+        script = "import sys\n" + PREPARE.replace("print('prepared dataset')", "print(sys.prefix)")
+        run = self._execute(script, workflow=workflow)
+        self.assertEqual(run["state"], "success", run)
+        prepare = next(job for job in run["jobStates"] if job["jobId"] == "prepare")
+        entries = self.client.get(f"/v1/job-runs/{prepare['runId']}/log").json()["entries"]
+        self.assertIn(str(self.environment), [entry["message"] for entry in entries])
+
+    def test_unknown_environment_fails_only_the_job_and_its_dependents(self):
+        workflow = WORKFLOW.replace("src: prepare.py", "src: prepare.py\n    virtualenv: missing")
+        run = self._execute(workflow=workflow)
+        self.assertEqual(run["state"], "failed", run)
+        jobs = {job["jobId"]: job for job in run["jobStates"]}
+        self.assertEqual(jobs["prepare"]["state"], "failed")
+        self.assertIn("Неизвестное Python-окружение: 'missing'", jobs["prepare"]["reason"])
+        self.assertEqual(jobs["report"]["state"], "skipped")
+        self.assertEqual(jobs["independent"]["state"], "success")
 
     def test_failed_job_skips_its_dependent_and_runs_the_independent_job(self):
         run = self._execute("def main():\n    raise RuntimeError('intentional test failure')\n")

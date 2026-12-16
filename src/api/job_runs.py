@@ -1,5 +1,8 @@
+import json
+import os
 from contextlib import asynccontextmanager
 from functools import partial
+from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
@@ -18,11 +21,27 @@ from .workflow_execution import execute_workflow
 from .workflows import controller as workflows
 
 
+def configured_interpreters() -> dict[str, Path]:
+    configuration_error = "WORCHESTRA_VIRTUALENVS: ожидается JSON-объект с именами окружений и абсолютными путями"
+    try:
+        environments = json.loads(os.environ.get("WORCHESTRA_VIRTUALENVS", "{}"))
+    except json.JSONDecodeError as error:
+        raise ValueError(configuration_error) from error
+    if not isinstance(environments, dict) or any(
+        not name or not isinstance(directory, str) or not Path(directory).is_absolute()
+        for name, directory in environments.items()
+    ):
+        raise ValueError(configuration_error)
+    interpreter = "Scripts/python.exe" if os.name == "nt" else "bin/python"
+    return {name: Path(directory) / interpreter for name, directory in environments.items()}
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     root = database.DATABASE_PATH.parent
     runner = JobRunner(
-        JobRunStore(database.DATABASE_PATH), root / "runs", base_dir=root, resolve_script=resolve_script,
+        JobRunStore(database.DATABASE_PATH), root / "runs", base_dir=root,
+        python_environments=configured_interpreters(), resolve_script=resolve_script,
     )
     try:
         yield {
