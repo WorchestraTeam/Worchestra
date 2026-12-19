@@ -162,6 +162,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/job-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Job */
+        post: operations["runJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/job-runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Job Run */
+        get: operations["getJobRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/job-runs/{runId}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Job Log */
+        get: operations["getJobLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/job-runs/{runId}/artifacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Job Run Artifacts */
+        get: operations["listJobRunArtifacts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/artifacts/{artifactId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Artifact */
+        get: operations["getArtifact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/artifacts/{artifactId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Artifact */
+        get: operations["downloadArtifact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -183,8 +285,37 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Artifact */
+        Artifact: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Producerrunid
+             * Format: uuid
+             */
+            producerRunId: string;
+            /** Outputname */
+            outputName: string;
+            kind: components["schemas"]["ArtifactKind"];
+            /** Checksum */
+            checksum?: string;
+            /**
+             * Available
+             * @description False when the artifact was registered but its content is no longer retrievable.
+             * @default true
+             */
+            available: boolean;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt?: string;
+        };
         /** ArtifactBinding */
-        ArtifactBinding: {
+        "ArtifactBinding-Output": {
             /** Jobid */
             jobId: string;
             /** Outputname */
@@ -196,6 +327,11 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /**
+         * ArtifactKind
+         * @enum {string}
+         */
+        ArtifactKind: "value" | "file";
         /** Body_uploadScript */
         Body_uploadScript: {
             /**
@@ -316,7 +452,105 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** JobRun */
+        JobRun: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Jobid */
+            jobId: string;
+            /**
+             * Workflowrunid
+             * @description Absent for a direct job run.
+             */
+            workflowRunId?: string | null;
+            state: components["schemas"]["JobRunState"];
+            /**
+             * Jobrevision
+             * @description Configuration revision captured for this run.
+             */
+            jobRevision?: number;
+            /**
+             * Scriptrevisionid
+             * @description Identifier of the exact registered script revision selected for this run.
+             */
+            scriptRevisionId?: string;
+            /**
+             * Exitcode
+             * @description Process exit code, or null if no exit code was observed.
+             */
+            exitCode?: number | null;
+            /**
+             * Timedout
+             * @description Whether the process exceeded its execution time limit.
+             * @default false
+             */
+            timedOut: boolean;
+            /** Artifacts */
+            artifacts?: components["schemas"]["Artifact"][];
+            failure?: components["schemas"]["src__common__generated__models__RunFailure"];
+            /**
+             * Createdat
+             * Format: date-time
+             * @description Time the run was accepted, before process startup.
+             */
+            createdAt?: string;
+            /** Startedat */
+            startedAt?: string | null;
+            /** Finishedat */
+            finishedAt?: string | null;
+        };
+        /** JobRunRequest */
+        JobRunRequest: {
+            /** Jobid */
+            jobId: string;
+            context: components["schemas"]["RunContext-Input"];
+        };
+        /**
+         * JobRunState
+         * @enum {string}
+         */
+        JobRunState: "pending" | "running" | "success" | "failed";
         JsonValue: unknown;
+        /** LogEntry */
+        LogEntry: {
+            /** Offset */
+            offset: number;
+            /**
+             * Timestamp
+             * Format: date-time
+             */
+            timestamp?: string;
+            stream: components["schemas"]["LogEntryStream"];
+            /** Message */
+            message: string;
+        };
+        /**
+         * LogEntryStream
+         * @enum {string}
+         */
+        LogEntryStream: "stdout" | "stderr" | "orchestrator";
+        /** LogPage */
+        LogPage: {
+            /**
+             * Runid
+             * Format: uuid
+             */
+            runId: string;
+            /** Entries */
+            entries: components["schemas"]["LogEntry"][];
+            /** Nextoffset */
+            nextOffset?: number;
+            /**
+             * Complete
+             * @description True when log collection finished and all streams were drained without error.
+             */
+            complete: boolean;
+            /** Collectionerror */
+            collectionError?: string | null;
+        };
         /** OutputParameter */
         OutputParameter: {
             /** Name */
@@ -332,7 +566,23 @@ export interface components {
             [key: string]: unknown;
         };
         /** RunContext */
-        RunContext: {
+        "RunContext-Input": {
+            /** Id */
+            id: string;
+            /**
+             * Workflowrunid
+             * @description Originating workflow run; absent for direct runs.
+             */
+            workflowRunId?: string | null;
+            /** Variables */
+            variables?: {
+                [key: string]: unknown;
+            };
+            /** Upstreamartifacts */
+            upstreamArtifacts?: components["schemas"]["src__common__generated__models__ArtifactBinding"][];
+        };
+        /** RunContext */
+        "RunContext-Output": {
             /** Id */
             id: string;
             /** Workflowrunid */
@@ -342,20 +592,7 @@ export interface components {
                 [key: string]: components["schemas"]["JsonValue"];
             };
             /** Upstreamartifacts */
-            upstreamArtifacts?: components["schemas"]["ArtifactBinding"][];
-        } & {
-            [key: string]: unknown;
-        };
-        /** RunFailure */
-        RunFailure: {
-            /** Runid */
-            runId: string;
-            /** Step */
-            step: string;
-            /** Code */
-            code: string;
-            /** Message */
-            message: string;
+            upstreamArtifacts?: components["schemas"]["ArtifactBinding-Output"][];
         } & {
             [key: string]: unknown;
         };
@@ -546,10 +783,10 @@ export interface components {
              */
             state: "pending" | "running" | "success" | "failed";
             dag: components["schemas"]["DependencyGraph"];
-            context: components["schemas"]["RunContext"];
+            context: components["schemas"]["RunContext-Output"];
             /** Jobstates */
             jobStates: components["schemas"]["WorkflowJobState"][];
-            failure?: components["schemas"]["RunFailure"];
+            failure?: components["schemas"]["src__api__schemas__RunFailure"];
             /** Startedat */
             startedAt?: string | null;
             /** Finishedat */
@@ -568,11 +805,74 @@ export interface components {
                 [key: string]: components["schemas"]["JsonValue"];
             };
             /** Artifactbindings */
-            artifactBindings?: components["schemas"]["ArtifactBinding"][];
+            artifactBindings?: components["schemas"]["src__api__schemas__ArtifactBinding"][];
             /** Timeoutseconds */
             timeoutSeconds?: number;
         } & {
             [key: string]: unknown;
+        };
+        /** ArtifactBinding */
+        src__api__schemas__ArtifactBinding: {
+            /** Jobid */
+            jobId: string;
+            /** Outputname */
+            outputName: string;
+            /** Artifactid */
+            artifactId: string;
+            /** Runid */
+            runId?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** RunFailure */
+        src__api__schemas__RunFailure: {
+            /** Runid */
+            runId: string;
+            /** Step */
+            step: string;
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** ArtifactBinding */
+        src__common__generated__models__ArtifactBinding: {
+            /** Jobid */
+            jobId: string;
+            /** Outputname */
+            outputName: string;
+            /** Artifactid */
+            artifactId: string;
+            /** Runid */
+            runId?: string | null;
+        };
+        /** RunFailure */
+        src__common__generated__models__RunFailure: {
+            /** Runid */
+            runId: string;
+            /**
+             * Step
+             * @description Scenario step where the failure occurred.
+             */
+            step: string;
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            /** Inputname */
+            inputName?: string | null;
+            /**
+             * Occurredat
+             * Format: date-time
+             */
+            occurredAt?: string;
+            /**
+             * Secondaryerrors
+             * @description Stop, log and cleanup errors appended without replacing the first cause.
+             */
+            secondaryErrors?: string[];
         };
     };
     responses: never;
@@ -1146,6 +1446,270 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRun"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getJobRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRun"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getJobLog: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogPage"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listJobRunArtifacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Artifact"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getArtifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifactId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Artifact"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    downloadArtifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifactId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

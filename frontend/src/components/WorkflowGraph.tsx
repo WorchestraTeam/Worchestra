@@ -7,7 +7,7 @@ import "@xyflow/react/dist/style.css";
 export type GraphJob = {
   id: string;
   label: string;
-  status?: "pending" | "running" | "succeeded" | "failed";
+  status?: "pending" | "running" | "success" | "failed" | "skipped";
 };
 
 export type GraphLink = {
@@ -30,8 +30,9 @@ type Props = {
 const statusColors = {
   pending: "#64748b",
   running: "#2563eb",
-  succeeded: "#15803d",
+  success: "#15803d",
   failed: "#dc2626",
+  skipped: "#94a3b8",
 };
 
 export default function WorkflowGraph({ graph, error }: Props) {
@@ -76,6 +77,8 @@ export default function WorkflowGraph({ graph, error }: Props) {
       style: {
         width: 200,
         borderColor: job.status ? statusColors[job.status] : "var(--border)",
+        borderWidth: job.status ? 2 : 1,
+        borderStyle: job.status === "skipped" ? "dashed" : "solid",
         background: "var(--card)",
         color: "var(--card-foreground)",
         borderRadius: 8,

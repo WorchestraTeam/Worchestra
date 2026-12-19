@@ -2,12 +2,14 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { components } from "@/api/schema";
-import { Link, useParams } from "react-router";
-import { ArrowLeft, LoaderCircle, Pencil, Workflow as WorkflowIcon } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router";
+import { ArrowLeft, LoaderCircle, Pencil, Plus, Play, History, Workflow as WorkflowIcon } from "lucide-react";
 
 import { api } from "@/api/client";
 import WorkflowGraph from "@/components/WorkflowGraph";
-import type { GraphData } from "@/components/WorkflowGraph";
+import JobForm from "@/components/JobForm";
+import type { Job } from "@/lib/job-yaml";
+import { toGraphData } from "@/lib/workflow-run";
 import { getApiErrorMessage } from "@/lib/api-error";
 
 import { Button } from "@/components/ui/button";
@@ -87,24 +89,8 @@ export default function WorkflowDetails() {
   );
 }
 type Workflow = components["schemas"]["WorkflowDetails"];
-type DependencyGraph = components["schemas"]["DependencyGraph"];
 
 const DAG_PATH = "/v1/workflows/{workflowId}/dag";
-
-function toGraphData(dag: DependencyGraph): GraphData {
-  return {
-    jobs: (dag.nodes ?? []).map(node => ({
-      id: node.jobId,
-      label: node.jobId,
-    })),
-    links: (dag.edges ?? []).map(edge => ({
-      id: JSON.stringify([edge.producerId, edge.consumerId, edge.outputName]),
-      source: edge.producerId,
-      target: edge.consumerId,
-      label: edge.outputName,
-    })),
-  };
-}
 
 function isInvalidDag(error: unknown): boolean {
   return typeof error === "object" && error !== null &&
@@ -113,11 +99,13 @@ function isInvalidDag(error: unknown): boolean {
 }
 
 function WorkflowContent({ workflow }: { workflow: Workflow }) {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
   const [yaml, setYaml] = useState("");
   const [saved, setSaved] = useState(false);
+  const [jobEditor, setJobEditor] = useState<{ job?: Job } | null>(null);
 
   const dagParams = { params: { path: { workflowId: workflow.id } } };
   const hasDag = workflow.dagStatus === "valid" || workflow.dagStatus === "invalid";
@@ -140,6 +128,12 @@ function WorkflowContent({ workflow }: { workflow: Workflow }) {
     },
   });
 
+  const startRun = api.useMutation("post", "/v1/workflows/{workflowId}/runs", {
+    onSuccess: run => {
+      void queryClient.invalidateQueries({ queryKey: ["get", "/v1/workflows/{workflowId}/runs"] });
+      navigate(`/runs/${encodeURIComponent(run.id)}`);
+    },
+  });
   const update = api.useMutation("put", "/v1/workflows/{workflowId}", {
     onSuccess: async () => {
       await Promise.all([
@@ -149,9 +143,26 @@ function WorkflowContent({ workflow }: { workflow: Workflow }) {
       await queryClient.invalidateQueries({ queryKey: ["get", DAG_PATH] });
       buildDag.reset();
       setEditing(false);
+      setJobEditor(null);
       setSaved(true);
     },
   });
+
+  const canRun = Boolean(dag?.valid && dag.nodes?.length && !dagQuery.isError &&
+    !editing && !jobEditor && !update.isPending && !buildDag.isPending && !startRun.isPending);
+
+  function openJobEditor(job?: Job) {
+    setSaved(false);
+    update.reset();
+    setJobEditor({ job });
+  }
+
+  function saveJob(nextYaml: string) {
+    update.mutate({
+      params: { path: { workflowId: workflow.id } },
+      body: { name: workflow.name, yaml: nextYaml },
+    });
+  }
 
   function beginEditing() {
     setName(workflow.name ?? "");
@@ -174,13 +185,25 @@ function WorkflowContent({ workflow }: { workflow: Workflow }) {
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl font-semibold">{workflow.name || workflow.id}</h2>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge variant={workflow.dagStatus === "invalid" ? "destructive" : "secondary"}>{workflow.dagStatus ?? "unknown"}</Badge>
-          <Button variant="outline" onClick={beginEditing} disabled={editing || buildDag.isPending || typeof workflow.yaml !== "string"}>
+          <Button variant="outline" onClick={beginEditing} disabled={editing || Boolean(jobEditor) || update.isPending || buildDag.isPending || startRun.isPending || typeof workflow.yaml !== "string"}>
             <Pencil className="size-4" /> Edit workflow
+          </Button>
+          <Button variant="outline" render={<Link to={`/runs?workflowId=${encodeURIComponent(workflow.id)}`} />}>
+            <History className="size-4" /> Run history
+          </Button>
+          <Button type="button" disabled={!canRun}
+            onClick={() => startRun.mutate({ ...dagParams, body: {} })}>
+            {startRun.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <Play className="size-4" />}
+            Run workflow
           </Button>
         </div>
       </div>
+      {startRun.isError && <Alert variant="destructive">
+        <AlertTitle>Unable to start workflow</AlertTitle>
+        <AlertDescription className="whitespace-pre-wrap">{getApiErrorMessage(startRun.error)}</AlertDescription>
+      </Alert>}
       {saved && <Alert><AlertDescription>Workflow updated successfully.</AlertDescription></Alert>}
       <Card>
         <CardHeader><CardTitle>Workflow details</CardTitle></CardHeader>
@@ -232,7 +255,7 @@ function WorkflowContent({ workflow }: { workflow: Workflow }) {
             <CardTitle>Workflow graph</CardTitle>
             <Button
               type="button"
-              disabled={editing || update.isPending || buildDag.isPending}
+              disabled={editing || Boolean(jobEditor) || update.isPending || buildDag.isPending || startRun.isPending}
               onClick={() => buildDag.mutate(dagParams)}
             >
               {buildDag.isPending
@@ -286,11 +309,36 @@ function WorkflowContent({ workflow }: { workflow: Workflow }) {
         </CardContent>
       </Card>
       <Card>
-        <CardHeader><CardTitle>Jobs</CardTitle></CardHeader>
+        <CardHeader>
+          <div className="flex items-center justify-between gap-3">
+            <CardTitle>Jobs</CardTitle>
+            <Button type="button" disabled={editing || Boolean(jobEditor) || update.isPending || buildDag.isPending || startRun.isPending}
+              onClick={() => openJobEditor()}>
+              <Plus className="size-4" /> Add job
+            </Button>
+          </div>
+        </CardHeader>
         <CardContent className="space-y-3">
+          {jobEditor && <JobForm
+            key={jobEditor.job?.id ?? "new"}
+            yaml={workflow.yaml}
+            job={jobEditor.job}
+            jobs={workflow.definition?.jobs ?? []}
+            busy={update.isPending}
+            error={update.isError ? getApiErrorMessage(update.error) : undefined}
+            onSave={saveJob}
+            onCancel={() => { setJobEditor(null); update.reset(); }}
+          />}
           {!workflow.definition?.jobs?.length ? <p className="text-sm text-muted-foreground">No jobs configured.</p> :
             workflow.definition.jobs.map((job, index) => <div className="rounded-lg border p-3 space-y-2" key={`${job.id}-${index}`}>
-              <p className="font-medium">{job.id}</p>
+              <div className="flex items-center justify-between gap-3">
+                <p className="font-medium">{job.id}</p>
+                <Button type="button" variant="outline" size="sm"
+                  disabled={editing || Boolean(jobEditor) || update.isPending || buildDag.isPending || startRun.isPending}
+                  onClick={() => openJobEditor(job)}>
+                  <Pencil className="size-4" /> Edit job
+                </Button>
+              </div>
               <p className="text-sm">Script: {job.scriptName}</p>
               {job.environmentRef && <p className="text-sm">Environment: {job.environmentRef}</p>}
               {job.timeoutSeconds !== undefined && <p className="text-sm">Timeout: {job.timeoutSeconds} s</p>}
