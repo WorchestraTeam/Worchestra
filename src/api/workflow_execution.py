@@ -3,9 +3,9 @@ from math import ceil
 from time import monotonic, sleep
 from typing import TYPE_CHECKING
 
-from pydantic import ValidationError
+from pydantic import MISSING, ValidationError
 
-from src.common.generated.models import ArtifactBinding, Job, JobRun, JobRunState, RunContext
+from src.common.generated.models import ArtifactBinding, Job, JobDefinition, JobRun, JobRunState, RunContext
 from src.job.job_runner import JobRunner
 from src.run.run_preparation import DEFAULT_JOB_TIMEOUT_SECONDS
 
@@ -13,14 +13,13 @@ from .errors import ApiError
 from .workflows import controller
 
 if TYPE_CHECKING:
-    from .schemas import WorkflowJobDefinition
     from .workflow_run_store import WorkflowExecution
     from .workflow_runs import JobStatusReporter
 
 
 def execute_workflow(runner: JobRunner, execution: "WorkflowExecution", report: "JobStatusReporter") -> None:
     definition = controller.parse_definition(execution.yaml_text)
-    jobs = {job.id: job for job in definition.jobs or []}
+    jobs = {} if definition.jobs is MISSING else {job.id: job for job in definition.jobs}
     predecessors = defaultdict(list)
     for edge in execution.graph.edges:
         predecessors[edge.consumerId].append(edge.producerId)
@@ -73,8 +72,8 @@ def execute_workflow(runner: JobRunner, execution: "WorkflowExecution", report: 
             )
 
 
-def _runner_job(definition: "WorkflowJobDefinition", revision: int, remaining: int | None) -> Job:
-    data = definition.model_dump(exclude_unset=True)
+def _runner_job(definition: JobDefinition, revision: int, remaining: int | None) -> Job:
+    data = definition.model_dump(by_alias=True, exclude_unset=True)
     for port in data.get("inputs", []):
         reference = port.get("sourceRef")
         if port["sourceKind"] == "jobOutput" and isinstance(reference, str) and "/" not in reference:

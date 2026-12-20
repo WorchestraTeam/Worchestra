@@ -1,9 +1,10 @@
 import json
-from dataclasses import dataclass
 from typing import List, Dict
 
+from pydantic import MISSING
+
 from src.api.workflow_format import _normalize_ports as normalize_ports
-from src.common.generated.models import InputParameter, InputParameterSourceKind, OutputParameter
+from src.common.generated.models import InputParameter, InputParameterSourceKind, JobDefinition, OutputParameter
 from src.workflow.parse_exception import ParseException
 
 
@@ -33,97 +34,87 @@ def _parameter_repr(port: InputParameter | OutputParameter, indent: int) -> str:
     return result
 
 
-@dataclass
-class Job:
-    id: str
-    name: str
-    timeout_s: float
-    env: List[str]
-    virtualenv: str
-    src: str
-    log_file: str
-    inputs: List[InputParameter]
-    outputs: List[OutputParameter]
+def job_repr(job: JobDefinition, indent=0) -> str:
+    result = ""
+    result += f"{' ' * indent}ID: {job.id}\n"
+    indent += 2
+    result += f"{' ' * indent}NAME: {job.id if job.name is MISSING else job.name}\n"
+    result += f"{' ' * indent}TIMEOUT_S: {0 if job.timeout_seconds is MISSING else job.timeout_seconds}\n"
 
-    def repr(self, indent=0) -> str:
-        result = ""
-        result += f"{' ' * indent}ID: {self.id}\n"
-        indent += 2
-        result += f"{' ' * indent}NAME: {self.name}\n"
-        result += f"{' ' * indent}TIMEOUT_S: {self.timeout_s}\n"
+    result += f"{' ' * indent}ENV_VARS:\n"
+    if job.env is not MISSING:
+        for name, value in job.env.items():
+            result += f"{' ' * indent}  {name}={value}\n"
 
-        result += f"{' ' * indent}ENV_VARS:\n"
-        for var in self.env:
-            result += f"{' ' * indent}  {var}\n"
+    result += f"{' ' * indent}VENV: {'' if job.environment_ref is MISSING else job.environment_ref}\n"
+    result += f"{' ' * indent}SRC: {job.script_name}\n"
+    result += f"{' ' * indent}LOGS: {'' if job.log_file is MISSING else job.log_file}\n"
 
-        result += f"{' ' * indent}VENV: {self.virtualenv}\n"
-        result += f"{' ' * indent}SRC: {self.src}\n"
-        result += f"{' ' * indent}LOGS: {self.log_file}\n"
+    result += f"{' ' * indent}INPUTS:\n"
+    for inp in [] if job.inputs is MISSING else job.inputs:
+        result += _parameter_repr(inp, indent + 2)
 
-        result += f"{' ' * indent}INPUTS:\n"
-        for inp in self.inputs:
-            result += _parameter_repr(inp, indent + 2)
+    result += f"{' ' * indent}OUTPUTS:\n"
+    for out in [] if job.outputs is MISSING else job.outputs:
+        result += _parameter_repr(out, indent + 2)
 
-        result += f"{' ' * indent}OUTPUTS:\n"
-        for out in self.outputs:
-            result += _parameter_repr(out, indent + 2)
+    return result
 
-        return result
 
-    def __repr__(self):
-        return self.repr()
+def from_spec(id: str, spec: Dict) -> JobDefinition:
+    if not isinstance(spec, dict):
+        raise ParseException(f"At: jobs.{id}")
 
-    @staticmethod
-    def from_spec(id: str, spec: Dict):
-        name = spec.get("name", id)
-        timeout = spec.get("timeout", 0)
-        env = Job._load_env(spec.get("env", {}))
-        virtualenv = spec.get("virtualenv", "")
+    job = {**spec, "id": id}
+    timeout = job.pop("timeout", 0)
+    if timeout != 0:
+        job.setdefault("timeoutSeconds", timeout)
+    if "virtualenv" in job:
+        job.setdefault("environmentRef", job.pop("virtualenv"))
 
-        try:
-            src = spec["src"]
-        except KeyError:
-            raise ParseException(f"At: jobs.{id}.src")
+    if "src" in job:
+        job.setdefault("scriptName", job.pop("src"))
+    if "scriptName" not in job:
+        raise ParseException(f"At: jobs.{id}.src")
 
-        log_file = spec.get("log_file", "")
-        try:
-            inputs = Job._load_inputs(spec.get("inputs", {}))
-        except (ParseException, ValueError, TypeError) as e:
-            raise ParseException(f"At: jobs.{id}.inputs\n{e}")
-        try:
-            outputs = Job._load_outputs(spec.get("outputs", {}))
-        except (ParseException, ValueError, TypeError) as e:
-            raise ParseException(f"At: jobs.{id}.outputs\n{e}")
+    try:
+        if isinstance(job.get("inputs"), (dict, list)):
+            job["inputs"] = _load_inputs(job["inputs"])
+    except (ParseException, ValueError, TypeError, KeyError) as e:
+        raise ParseException(f"At: jobs.{id}.inputs\n{e}")
+    try:
+        if isinstance(job.get("outputs"), (dict, list)):
+            job["outputs"] = _load_outputs(job["outputs"])
+    except (ParseException, ValueError, TypeError, KeyError) as e:
+        raise ParseException(f"At: jobs.{id}.outputs\n{e}")
 
-        return Job(id, name, timeout, env, virtualenv, src, log_file, inputs, outputs)
+    try:
+        return JobDefinition.model_validate(job)
+    except ValueError as e:
+        raise ParseException(f"At: jobs.{id}\n{e}")
 
-    @staticmethod
-    def _load_env(spec: Dict):
-        env = []
-        
-        for name, value in spec.items():
-            env.append(f"{name}={value}")
 
-        return env
+def _load_inputs(spec: Dict | List[Dict]):
+    inputs = []
+    if isinstance(spec, dict):
+        spec = normalize_ports(spec, "inputs", inputs=True)
+    for data in spec:
+        if "type" not in data:
+            raise ParseException(f"Input {data['name']} must have a type")
+        inp = InputParameter.model_validate(data)
+        job_output_ref(inp)
+        inputs.append(inp)
 
-    @staticmethod
-    def _load_inputs(spec: Dict):
-        inputs = []
-        for data in normalize_ports(spec, "inputs", inputs=True):
-            if "type" not in data:
-                raise ParseException(f"Input {data['name']} must have a type")
-            inp = InputParameter.model_validate(data)
-            job_output_ref(inp)
-            inputs.append(inp)
+    return inputs
 
-        return inputs
 
-    @staticmethod
-    def _load_outputs(spec: Dict):
-        outputs = []
-        for data in normalize_ports(spec, "outputs", inputs=False):
-            if "type" not in data:
-                raise ParseException(f"Output {data['name']} must have a type")
-            outputs.append(OutputParameter.model_validate(data))
+def _load_outputs(spec: Dict | List[Dict]):
+    outputs = []
+    if isinstance(spec, dict):
+        spec = normalize_ports(spec, "outputs", inputs=False)
+    for data in spec:
+        if "type" not in data:
+            raise ParseException(f"Output {data['name']} must have a type")
+        outputs.append(OutputParameter.model_validate(data))
 
-        return outputs
+    return outputs

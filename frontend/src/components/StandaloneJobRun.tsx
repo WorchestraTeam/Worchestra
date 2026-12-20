@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
-type Job = components["schemas"]["WorkflowJobDefinition"];
+type Job = components["schemas"]["JobDefinition"];
 type Binding = { jobId: string; outputName: string; artifactId: string };
 type Props = {
   job: Job;

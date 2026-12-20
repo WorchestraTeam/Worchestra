@@ -7,12 +7,11 @@ from pydantic import (
     Field,
     GetJsonSchemaHandler,
     JsonValue,
-    field_validator,
     model_validator,
 )
 from pydantic_core import CoreSchema
 
-from src.common.generated.models import ArtifactType
+from src.common.generated.models import WorkflowDefinition
 
 
 class ApiModel(BaseModel):
@@ -77,53 +76,6 @@ class Script(ApiModel):
     entryPoint: str | None = None
     storageRef: str | None = None
     revisions: list[ScriptRevision] | None = None
-
-
-class InputParameter(ApiModel):
-    nullable_fields = frozenset({"sourceRef", "sourceValue", "schemaRef"})
-
-    name: str
-    type: ArtifactType | None = Field(default=None, strict=False)
-    sourceKind: Literal["literal", "variable", "externalFile", "jobOutput"]
-    sourceRef: str | None = None
-    sourceValue: str | None = None
-    required: bool = True
-    schemaRef: str | None = None
-
-
-class OutputParameter(ApiModel):
-    nullable_fields = frozenset({"schemaRef"})
-
-    name: str
-    type: ArtifactType | None = Field(default=None, strict=False)
-    required: bool = False
-    schemaRef: str | None = None
-
-
-class WorkflowJobDefinition(ApiModel):
-    id: str
-    scriptName: str
-    environmentRef: str | None = None
-    timeoutSeconds: int | None = Field(default=None, ge=1)
-    parameters: dict[str, JsonValue] | None = None
-    inputs: list[InputParameter] | None = None
-    outputs: list[OutputParameter] | None = None
-
-    @field_validator("timeoutSeconds", mode="before")
-    @classmethod
-    def accept_integral_timeout(cls, value):
-        if isinstance(value, float) and value.is_integer():
-            return int(value)
-        return value
-
-
-class WorkflowDefinition(ApiModel):
-    apiVersion: str | None = None
-    name: str | None = None
-    externalDependencies: list[str] | None = None
-    jobs: list[WorkflowJobDefinition] | None = None
-    start: str | None = None
-    finish: list[str] | None = None
 
 
 class WorkflowConfigurationRequest(ApiModel):

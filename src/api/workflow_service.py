@@ -1,14 +1,16 @@
+import json
 from datetime import datetime
 
 import yaml
-from pydantic import ValidationError
+from pydantic import MISSING, ValidationError
+
+from src.common.generated.models import WorkflowDefinition
 
 from .errors import ApiError, validation_details
 from .schemas import (
     ErrorDetail,
     Workflow,
     WorkflowConfigurationRequest,
-    WorkflowDefinition,
     WorkflowDetails,
 )
 from .workflow_format import normalize_workflow_document
@@ -34,7 +36,14 @@ class WorkflowDefinitionController:
             raise ApiError(422, "WORKFLOW_INVALID", "Верхний уровень YAML должен быть словарём")
         try:
             normalized = normalize_workflow_document(configuration)
-            return WorkflowDefinition.model_validate(normalized)
+            jobs = normalized.get("jobs")
+            if isinstance(jobs, list):
+                for job in jobs:
+                    timeout = job.get("timeoutSeconds") if isinstance(job, dict) else None
+                    if isinstance(timeout, float) and timeout.is_integer():
+                        job["timeoutSeconds"] = int(timeout)
+            # Strict JSON validation accepts the string values of generated enums.
+            return WorkflowDefinition.model_validate_json(json.dumps(normalized), strict=True)
         except ValidationError as error:
             raise ApiError(
                 422,
@@ -50,7 +59,9 @@ class WorkflowDefinitionController:
 
     def save_configuration(self, request: WorkflowConfigurationRequest) -> Workflow:
         definition = self.parse_definition(request.yaml)
-        name = request.name if request.name is not None else definition.name or ""
+        name = request.name if request.name is not None else definition.name
+        if name is MISSING:
+            name = ""
         return self._to_workflow(self.store.create(name, request.yaml), definition)
 
     def update_definition(
@@ -58,7 +69,9 @@ class WorkflowDefinitionController:
     ) -> Workflow:
         self.store.get(workflow_id)
         definition = self.parse_definition(request.yaml)
-        name = request.name if request.name is not None else definition.name or ""
+        name = request.name if request.name is not None else definition.name
+        if name is MISSING:
+            name = ""
         return self._to_workflow(self.store.replace(workflow_id, name, request.yaml), definition)
 
     def get(self, workflow_id: str) -> WorkflowDetails:

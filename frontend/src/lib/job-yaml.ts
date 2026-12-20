@@ -1,7 +1,7 @@
 import { isMap, isSeq, parseDocument, type YAMLMap, type YAMLSeq } from "yaml";
 import type { components } from "@/api/schema";
 
-export type Job = components["schemas"]["WorkflowJobDefinition"];
+export type Job = components["schemas"]["JobDefinition"];
 type SourceKind = components["schemas"]["InputParameter"]["sourceKind"];
 
 export const artifactTypes = ["file", "int", "str", "float", "bool", "dict"] as const;

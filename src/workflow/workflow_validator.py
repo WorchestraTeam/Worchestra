@@ -1,8 +1,8 @@
-from src.workflow.workflow import Workflow
+from src.common.generated.models import WorkflowDefinition
 
 
 class WorkflowValidator:
-    workflow: Workflow
+    workflow: WorkflowDefinition
 
     def validate():
         pass

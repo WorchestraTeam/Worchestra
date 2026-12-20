@@ -7,7 +7,15 @@ from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
-from pydantic import MISSING, AwareDatetime, BaseModel, ConfigDict, Field, conint
+from pydantic import (
+    MISSING,
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    conint,
+    constr,
+)
 from src.common.generated.artifact_kind import ArtifactKind
 
 
@@ -103,20 +111,47 @@ class OutputParameter(BaseModel):
     )
 
 
+class EnvironmentCreateRequest(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+        validate_by_name=True,
+    )
+    name: constr(min_length=1) = Field(
+        ..., description='Display name. Jobs reference the server-assigned ID.'
+    )
+    python_version: constr(min_length=1) = Field(
+        ...,
+        alias='pythonVersion',
+        description='Requested Python version available on the execution host.',
+        examples=['3.12'],
+    )
+    requirements: list[constr(min_length=1)] = Field(
+        ...,
+        description='Python package requirements. Use an empty list for no additional packages.',
+        examples=[['pandas==2.2.3']],
+    )
+
+
 class ExecutionEnvironment(BaseModel):
     model_config = ConfigDict(
         validate_by_name=True,
     )
-    id: str
-    revision: int
-    python_executable: str = Field(
-        ..., alias='pythonExecutable', description='Selected Python interpreter path.'
+    id: constr(min_length=1) = Field(
+        ...,
+        description='Server-assigned identifier used as environmentRef.',
+        examples=['env-42'],
     )
-    dependency_spec_ref: str | None | MISSING = Field(
-        MISSING,
-        alias='dependencySpecRef',
-        description='Reference to the dependency specification used for verification.',
+    name: constr(min_length=1)
+    python_version: str = Field(
+        ...,
+        alias='pythonVersion',
+        description='Exact Python version selected by the server.',
+        examples=['3.12.8'],
     )
+    requirements: list[constr(min_length=1)] = Field(
+        ..., description='Original package requirements supplied at creation.'
+    )
+    created_at: AwareDatetime | MISSING = Field(MISSING, alias='createdAt')
 
 
 class NamespaceVariable(BaseModel):
@@ -164,18 +199,26 @@ class WorkflowConfigurationRequest(BaseModel):
     )
 
 
-class WorkflowJobDefinition(BaseModel):
+class JobDefinition(BaseModel):
     model_config = ConfigDict(
+        extra='allow',
         validate_by_name=True,
     )
     id: str
+    name: str | MISSING = MISSING
     script_name: str = Field(
         ...,
         alias='scriptName',
         description='Python file or registered script used by the job.',
     )
-    environment_ref: str | MISSING = Field(MISSING, alias='environmentRef')
+    environment_ref: constr(min_length=1) | MISSING = Field(
+        MISSING,
+        alias='environmentRef',
+        description='Existing environment ID. If omitted, the server saves the default environment ID.',
+    )
     timeout_seconds: conint(ge=1) | MISSING = Field(MISSING, alias='timeoutSeconds')
+    env: dict[str, str] | MISSING = MISSING
+    log_file: str | MISSING = MISSING
     parameters: dict[str, Any] | MISSING = Field(
         MISSING, description='Optional parameter dictionary for the job.'
     )
@@ -420,10 +463,10 @@ class JobDraft(BaseModel):
         alias='scriptRef',
         description='Exact script registration name/revision reference.',
     )
-    environment_ref: str | MISSING = Field(
+    environment_ref: constr(min_length=1) | MISSING = Field(
         MISSING,
         alias='environmentRef',
-        description='Optional execution environment reference.',
+        description='Existing environment ID. If omitted, the server saves the default environment ID.',
     )
     timeout_seconds: conint(ge=1) | MISSING = Field(
         MISSING, alias='timeoutSeconds', description='Configured execution time limit.'
@@ -440,7 +483,11 @@ class Job(BaseModel):
     name: str | MISSING = MISSING
     script_name: str = Field(..., alias='scriptName')
     revision: int = Field(..., description='Current configuration revision.')
-    environment_ref: str | None | MISSING = Field(MISSING, alias='environmentRef')
+    environment_ref: constr(min_length=1) | MISSING = Field(
+        MISSING,
+        alias='environmentRef',
+        description='ID of the immutable environment selected when saving this job.',
+    )
     timeout_seconds: conint(ge=1) | MISSING = Field(MISSING, alias='timeoutSeconds')
     inputs: list[InputParameter] | MISSING = MISSING
     outputs: list[OutputParameter] | MISSING = MISSING
@@ -449,16 +496,19 @@ class Job(BaseModel):
 
 class WorkflowDefinition(BaseModel):
     model_config = ConfigDict(
+        extra='allow',
         validate_by_name=True,
     )
     api_version: str | MISSING = Field(MISSING, alias='apiVersion')
     name: str | MISSING = MISSING
+    description: str | MISSING = MISSING
+    env: dict[str, str] | MISSING = MISSING
     external_dependencies: list[str] | MISSING = Field(
         MISSING,
         alias='externalDependencies',
         description='External inputs supplied at run time rather than produced by jobs.',
     )
-    jobs: list[WorkflowJobDefinition] | MISSING = MISSING
+    jobs: list[JobDefinition] | MISSING = MISSING
     start: str | MISSING = Field(MISSING, description='Entry job of the workflow.')
     finish: list[str] | MISSING = Field(
         MISSING, description='Exit jobs of the workflow.'
@@ -541,6 +591,11 @@ class JobRun(BaseModel):
         MISSING,
         alias='jobRevision',
         description='Configuration revision captured for this run.',
+    )
+    environment_ref: constr(min_length=1) | MISSING = Field(
+        MISSING,
+        alias='environmentRef',
+        description='Immutable environment ID captured for this attempt. Older runs may omit it.',
     )
     script_revision_id: str | MISSING = Field(
         MISSING,

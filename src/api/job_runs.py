@@ -7,7 +7,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, FastAPI, Query, Request
-from pydantic import ValidationError
+from pydantic import MISSING, ValidationError
 
 from src.common.generated.models import Job, JobRun, JobRunRequest, LogPage, ScriptRevision
 from src.job.job_run_store import JobRunStore
@@ -77,8 +77,8 @@ def get_job(job_id: str) -> Job:
     # Until standalone jobs are stored, only an unambiguous workflow job can be run.
     matches = [
         (job, workflow.revision)
-        for workflow in workflows.list() if workflow.definition
-        for job in workflow.definition.jobs or [] if job.id == job_id
+        for workflow in workflows.list() if workflow.definition and workflow.definition.jobs is not MISSING
+        for job in workflow.definition.jobs if job.id == job_id
     ]
     if not matches:
         raise ApiError(404, "JOB_NOT_FOUND", "Джоба не найдена")

@@ -1,34 +1,28 @@
-from dataclasses import dataclass
-from typing import List
+from pydantic import MISSING
+
+from src.common.generated.models import WorkflowDefinition
 from src.common.virtualenv import Virtualenv
-from src.job.job import Job
+from src.job.job import job_repr
 
-@dataclass
-class Workflow:
-    name: str
-    desciption: str
-    env: List[str]
-    virtualenvs: List[Virtualenv]
-    jobs: List[Job]
 
-    def repr(self, indent=0) -> str:
-        result = ""
-        result += f"{' ' * indent}NAME: {self.name}\n"
-        result += f"{' ' * indent}DESCRIPTION: {self.desciption}\n"
+def workflow_repr(workflow: WorkflowDefinition, indent=0) -> str:
+    result = f"{' ' * indent}NAME: {'' if workflow.name is MISSING else workflow.name}\n"
+    result += f"{' ' * indent}DESCRIPTION: {'' if workflow.description is MISSING else workflow.description}\n"
 
-        result += f"{' ' * indent}ENV_VARS:\n"
-        for var in self.env:
-            result += f"{' ' * indent}  {var}\n"
+    result += f"{' ' * indent}ENV_VARS:\n"
+    if workflow.env is not MISSING:
+        for name, value in workflow.env.items():
+            result += f"{' ' * indent}  {name}={value}\n"
 
-        result += f"{' ' * indent}VENVS:\n"
-        for venv in self.virtualenvs:
-            result += venv.repr(indent=indent+2)
+    result += f"{' ' * indent}VENVS:\n"
+    virtualenvs = getattr(workflow, "virtualenvs", [])
+    if isinstance(virtualenvs, dict):
+        virtualenvs = [Virtualenv.from_spec(name, spec) for name, spec in virtualenvs.items()]
+    for venv in virtualenvs:
+        result += venv.repr(indent=indent+2)
 
-        result += f"{' ' * indent}JOBS:\n"
-        for job in self.jobs:
-            result += job.repr(indent=indent+2)
+    result += f"{' ' * indent}JOBS:\n"
+    for job in [] if workflow.jobs is MISSING else workflow.jobs:
+        result += job_repr(job, indent=indent+2)
 
-        return result
-
-    def __repr__(self):
-        return self.repr()
+    return result

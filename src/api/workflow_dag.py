@@ -1,37 +1,32 @@
 import json
 from datetime import datetime, timezone
 
-from src.common.generated.models import InputParameter, InputParameterSourceKind, OutputParameter
-from src.job.job import Job, job_output_ref
+from pydantic import MISSING
+
+from src.common.generated.models import InputParameterSourceKind, WorkflowDefinition
+from src.job.job import job_output_ref
 from src.workflow.dag import DAGException
 from src.workflow.dag_builder import DAGBuilder
 from src.workflow.parse_exception import ParseException
-from src.workflow.workflow import Workflow as EngineWorkflow
 
 from .database import database
 from .errors import ApiError
-from .schemas import DAGDependency, DAGError, DAGNode, DependencyGraph, WorkflowDefinition
+from .schemas import DAGDependency, DAGError, DAGNode, DependencyGraph
 
 
-def _engine_workflow(definition: WorkflowDefinition) -> EngineWorkflow:
-    jobs = []
+def _validate_definition(definition: WorkflowDefinition) -> None:
     seen = set()
-    for job in definition.jobs or []:
+    for job in [] if definition.jobs is MISSING else definition.jobs:
         if job.id in seen:
             raise ValueError(f"Повторяющийся ID джобы: {job.id}")
         seen.add(job.id)
-        inputs = [InputParameter.model_validate(port.model_dump(exclude_unset=True)) for port in job.inputs or []]
-        outputs = [OutputParameter.model_validate(port.model_dump(exclude_unset=True)) for port in job.outputs or []]
+        inputs = [] if job.inputs is MISSING else job.inputs
+        outputs = [] if job.outputs is MISSING else job.outputs
         if len({p.name for p in inputs}) != len(inputs) or len({p.name for p in outputs}) != len(outputs):
             raise ValueError(f"У джобы {job.id} есть повторяющиеся имена входов или выходов")
         for port in inputs:
             if port.source_kind == InputParameterSourceKind.literal and isinstance(port.source_value, str):
                 json.loads(port.source_value)
-        engine_job = Job.from_spec(job.id, {"src": job.scriptName})
-        engine_job.inputs = inputs
-        engine_job.outputs = outputs
-        jobs.append(engine_job)
-    return EngineWorkflow(definition.name or "", "", [], [], jobs)
 
 
 def build_dependency_graph(row: dict, definition: WorkflowDefinition) -> DependencyGraph:
@@ -40,8 +35,8 @@ def build_dependency_graph(row: dict, definition: WorkflowDefinition) -> Depende
         builtAt=datetime.now(timezone.utc), valid=False,
     )
     try:
-        workflow = _engine_workflow(definition)
-        builder = DAGBuilder(workflow)
+        _validate_definition(definition)
+        builder = DAGBuilder(definition)
         builder.build()
     except DAGException as error:
         reason = str(error)
@@ -60,7 +55,7 @@ def build_dependency_graph(row: dict, definition: WorkflowDefinition) -> Depende
     dag = builder.get()
     edges = {
         (ref[0], job.id, ref[1])
-        for job in dag.jobs.values()
+        for job in dag.jobs.values() if job.inputs is not MISSING
         for port in job.inputs
         if (ref := job_output_ref(port)) is not None and job.id in dag.links.get(ref[0], ())
         and any(output.name == ref[1] for output in dag.jobs[ref[0]].outputs)

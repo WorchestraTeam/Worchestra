@@ -1,31 +1,28 @@
 from src.workflow.dag import DAG, DAGException
-from src.workflow.workflow import Workflow
 from src.job.job import job_output_ref
-from src.common.generated.models import ArtifactType
+from src.common.generated.models import ArtifactType, WorkflowDefinition
 from typing import Dict, Set, Tuple
 import networkx as nx
 from pydantic import MISSING
 
 
 class DAGBuilder(DAG):
-    workflow: Workflow
+    workflow: WorkflowDefinition
 
-    def __init__(self, workflow: Workflow):
+    def __init__(self, workflow: WorkflowDefinition):
         self.workflow = workflow
 
     def build(self):
         # Building
-        self.jobs = {
-            job.id: job
-            for job in self.workflow.jobs
-        }
+        jobs = [] if self.workflow.jobs is MISSING else self.workflow.jobs
+        self.jobs = {job.id: job for job in jobs}
         self.links: Dict[str, Set[str]] = {}
 
         # wants[job output] = Set[job ids, that require this output with required type]
         wants: Dict[Tuple[str, str], Set[Tuple[str, ArtifactType, str]]] = {}
 
-        for job in self.workflow.jobs:
-            for inp in job.inputs:
+        for job in jobs:
+            for inp in [] if job.inputs is MISSING else job.inputs:
                 ref = job_output_ref(inp)
                 if ref is None:
                     continue
@@ -35,10 +32,10 @@ class DAGBuilder(DAG):
                 wants[ref].add((job.id, inp_type, inp.name))
 
         found: Set[Tuple[str, str]] = set()
-        for job in self.workflow.jobs:
+        for job in jobs:
             self.links[job.id] = set()
 
-            for out in job.outputs:
+            for out in [] if job.outputs is MISSING else job.outputs:
                 src = (job.id, out.name)
                 found.add(src)
                 out_type = ArtifactType.file if out.type is MISSING else out.type
@@ -53,8 +50,8 @@ class DAGBuilder(DAG):
         # Validation
         missed = set(wants.keys()).difference(found)
         for art in missed:
-            for job in self.workflow.jobs:
-                for inp in job.inputs:
+            for job in jobs:
+                for inp in [] if job.inputs is MISSING else job.inputs:
                     if job_output_ref(inp) != art:
                         continue
 

@@ -1,8 +1,8 @@
-from src.workflow.workflow import Workflow
+from src.common.generated.models import WorkflowDefinition
 
 
 class WorkflowRunner:
-    workflow: Workflow
+    workflow: WorkflowDefinition
 
     def run():
         pass

@@ -1372,12 +1372,19 @@ components:
 
     WorkflowDefinition:
       type: object
+      additionalProperties: true
       description: Structured view of the declarative configuration.
       properties:
         apiVersion:
           type: string
         name:
           type: string
+        description:
+          type: string
+        env:
+          type: object
+          additionalProperties:
+            type: string
         externalDependencies:
           type: array
           items:
@@ -1386,7 +1393,7 @@ components:
         jobs:
           type: array
           items:
-            $ref: "#/components/schemas/WorkflowJobDefinition"
+            $ref: "#/components/schemas/JobDefinition"
         start:
           type: string
           description: Entry job of the workflow.
@@ -1396,11 +1403,14 @@ components:
             type: string
           description: Exit jobs of the workflow.
 
-    WorkflowJobDefinition:
+    JobDefinition:
       type: object
+      additionalProperties: true
       required: [id, scriptName]
       properties:
         id:
+          type: string
+        name:
           type: string
         scriptName:
           type: string
@@ -1412,6 +1422,12 @@ components:
         timeoutSeconds:
           type: integer
           minimum: 1
+        env:
+          type: object
+          additionalProperties:
+            type: string
+        log_file:
+          type: string
         parameters:
           type: object
           additionalProperties: {}

@@ -1,10 +1,11 @@
 from dataclasses import dataclass
-from src.job.job import Job, job_output_ref
+from src.common.generated.models import JobDefinition
+from src.job.job import job_output_ref
 from typing import Set, Dict, List
 
 @dataclass()
 class DAG:
-    jobs: Dict[str, Job]
+    jobs: Dict[str, JobDefinition]
     links: Dict[str, Set[str]]
     ordered: List[str]
 

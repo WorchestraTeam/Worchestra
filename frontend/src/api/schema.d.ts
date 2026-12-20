@@ -688,7 +688,7 @@ export interface components {
             /** Externaldependencies */
             externalDependencies?: string[];
             /** Jobs */
-            jobs?: components["schemas"]["WorkflowJobDefinition"][];
+            jobs?: components["schemas"]["JobDefinition"][];
             /** Start */
             start?: string;
             /** Finish */
@@ -728,8 +728,8 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
-        /** WorkflowJobDefinition */
-        WorkflowJobDefinition: {
+        /** JobDefinition */
+        JobDefinition: {
             /** Id */
             id: string;
             /** Scriptname */
