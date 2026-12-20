@@ -32,7 +32,8 @@ export default function RunDetails() {
     refetchInterval: query => isActiveRun(query.state.data?.state) ? 2000 : false,
   });
   const run = query.data;
-  const selectedJob = run?.jobStates.find(job => job.runId === selectedJobRunId && job.runId);
+  const jobStates = run?.jobStates ?? [];
+  const selectedJob = jobStates.find(job => job.runId === selectedJobRunId && job.runId);
 
   return (
     <div className="space-y-6">
@@ -82,7 +83,7 @@ export default function RunDetails() {
                 {(["pending", "running", "success", "failed", "skipped"] as const).map(state =>
                   <RunStatusBadge key={state} state={state} />)}
               </div>
-              <WorkflowGraph key={run.id} graph={toGraphData(run.dag, run.jobStates)} />
+              <WorkflowGraph key={run.id} graph={run.dag ? toGraphData(run.dag, jobStates) : undefined} />
             </CardContent>
           </Card>
           <Card>
@@ -93,7 +94,7 @@ export default function RunDetails() {
                   <TableHead>Job</TableHead><TableHead>Status</TableHead><TableHead>Started</TableHead>
                   <TableHead>Finished</TableHead><TableHead>Reason</TableHead><TableHead>Logs</TableHead><TableHead>Artifacts</TableHead>
                 </TableRow></TableHeader>
-                <TableBody>{run.jobStates.map(job => (
+                <TableBody>{jobStates.map(job => (
                   <TableRow key={job.jobId}>
                     <TableCell className="font-medium">{job.jobId}</TableCell>
                     <TableCell><RunStatusBadge state={job.state} /></TableCell>

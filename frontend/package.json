@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "generate:api": "(cd .. && .venv/bin/python -c 'import json; from src.api.main import app; print(json.dumps(app.openapi()))') | npx --yes openapi-typescript@7.10.1 -o src/api/schema.d.ts",
     "lint": "eslint .",
     "preview": "vite preview"
   },

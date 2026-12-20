@@ -14,7 +14,7 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
 type Job = components["schemas"]["JobDefinition"];
-type Binding = { jobId: string; outputName: string; artifactId: string };
+type Binding = components["schemas"]["ArtifactBinding"];
 type Props = {
   job: Job;
   workflowName: string;

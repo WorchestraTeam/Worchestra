@@ -3,11 +3,13 @@ import type { Edge, Node } from "@xyflow/react";
 import { Workflow } from "lucide-react";
 import "@xyflow/react/dist/style.css";
 
+import type { JobState } from "@/lib/workflow-run";
+
 // Presentation model only, not a backend contract.
 export type GraphJob = {
   id: string;
   label: string;
-  status?: "pending" | "running" | "success" | "failed" | "skipped";
+  status?: JobState["state"];
 };
 
 export type GraphLink = {

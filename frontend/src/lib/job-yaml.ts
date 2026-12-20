@@ -5,7 +5,7 @@ export type Job = components["schemas"]["JobDefinition"];
 type SourceKind = components["schemas"]["InputParameter"]["sourceKind"];
 
 export const artifactTypes = ["file", "int", "str", "float", "bool", "dict"] as const;
-export type ArtifactType = typeof artifactTypes[number];
+export type ArtifactType = components["schemas"]["ArtifactType"];
 
 export type PortDraft = {
   originalName?: string;

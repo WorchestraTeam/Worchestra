@@ -315,7 +315,7 @@ export interface components {
             createdAt?: string;
         };
         /** ArtifactBinding */
-        "ArtifactBinding-Output": {
+        ArtifactBinding: {
             /** Jobid */
             jobId: string;
             /** Outputname */
@@ -324,14 +324,17 @@ export interface components {
             artifactId: string;
             /** Runid */
             runId?: string | null;
-        } & {
-            [key: string]: unknown;
         };
         /**
          * ArtifactKind
          * @enum {string}
          */
         ArtifactKind: "value" | "file";
+        /**
+         * ArtifactType
+         * @enum {string}
+         */
+        ArtifactType: "file" | "int" | "str" | "float" | "bool" | "dict";
         /** Body_uploadScript */
         Body_uploadScript: {
             /**
@@ -351,40 +354,59 @@ export interface components {
             /** Consumerid */
             consumerId: string;
             /** Outputname */
-            outputName: string;
-        } & {
-            [key: string]: unknown;
+            outputName?: string;
+            /**
+             * Artifactid
+             * @description Published artifact of a completed producer, when available.
+             */
+            artifactId?: string | null;
         };
         /** DAGError */
         DAGError: {
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "missingProducer" | "ambiguousProducer" | "invalidReference" | "cycle";
+            kind: components["schemas"]["DAGErrorKind"];
+            /** Jobid */
+            jobId?: string | null;
+            /** Inputname */
+            inputName?: string | null;
+            /** Jobsincycle */
+            jobsInCycle?: string[];
             /** Reason */
             reason: string;
-        } & {
-            [key: string]: unknown;
         };
+        /**
+         * DAGErrorKind
+         * @enum {string}
+         */
+        DAGErrorKind: "missingProducer" | "ambiguousProducer" | "invalidReference" | "cycle";
         /** DAGNode */
         DAGNode: {
             /** Jobid */
             jobId: string;
-        } & {
-            [key: string]: unknown;
+            kind?: components["schemas"]["DAGNodeKind"];
+            /** @description Present when the graph is viewed for a workflow run. */
+            state?: components["schemas"]["DAGNodeState"];
         };
+        /**
+         * DAGNodeKind
+         * @enum {string}
+         */
+        DAGNodeKind: "job" | "start" | "finish";
+        /**
+         * DAGNodeState
+         * @enum {string}
+         */
+        DAGNodeState: "pending" | "running" | "success" | "failed" | "skipped";
         /** DependencyGraph */
         DependencyGraph: {
             /** Workflowid */
             workflowId: string;
             /** Workflowrevision */
-            workflowRevision: number;
+            workflowRevision?: number;
             /**
              * Builtat
              * Format: date-time
              */
-            builtAt: string;
+            builtAt?: string;
             /** Valid */
             valid: boolean;
             /** Nodes */
@@ -393,12 +415,13 @@ export interface components {
             edges?: components["schemas"]["DAGDependency"][];
             /** Errors */
             errors?: components["schemas"]["DAGError"][];
-        } & {
-            [key: string]: unknown;
         };
         /** ErrorDetail */
         ErrorDetail: {
-            /** Field */
+            /**
+             * Field
+             * @description Name of the offending field, input or output.
+             */
             field?: string;
             /** Jobid */
             jobId?: string | null;
@@ -406,23 +429,31 @@ export interface components {
             reason?: string;
             /** Expected */
             expected?: string;
-        } & {
-            [key: string]: unknown;
         };
         /** ErrorResponse */
         ErrorResponse: {
-            /** Code */
+            /**
+             * Code
+             * @description Stable error code, for example JOB_NAME_CONFLICT or INPUT_SOURCE_INVALID.
+             */
             code: string;
-            /** Message */
+            /**
+             * Message
+             * @description Explanation that can be shown to the user.
+             */
             message: string;
-            /** Step */
+            /**
+             * Step
+             * @description Scenario step at which the error occurred, when known.
+             */
             step?: string;
             /** Details */
             details?: components["schemas"]["ErrorDetail"][];
-            /** Traceid */
+            /**
+             * Traceid
+             * @description Correlation identifier for diagnostics.
+             */
             traceId?: string;
-        } & {
-            [key: string]: unknown;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -431,24 +462,76 @@ export interface components {
         };
         /** InputParameter */
         InputParameter: {
-            /** Name */
-            name: string;
             /**
-             * Sourcekind
-             * @enum {string}
+             * Name
+             * @description Name used by the script through the SDK; unique within the job inputs.
              */
-            sourceKind: "literal" | "variable" | "externalFile" | "jobOutput";
-            /** Sourceref */
+            name: string;
+            type?: components["schemas"]["ArtifactType"];
+            sourceKind: components["schemas"]["InputParameterSourceKind"];
+            /**
+             * Sourceref
+             * @description Address of the source: namespace/name for variables and files,
+             *     jobId/outputName for another job's output.
+             */
             sourceRef?: string | null;
-            /** Sourcevalue */
+            /**
+             * Sourcevalue
+             * @description JSON-encoded configured literal value. An explicitly present null
+             *     is represented by null rather than by an omitted property.
+             */
             sourceValue?: string | null;
             /**
              * Required
              * @default true
              */
             required: boolean;
-            /** Schemaref */
+            /**
+             * Schemaref
+             * @description Optional semantic validation contract.
+             */
             schemaRef?: string | null;
+        };
+        /**
+         * InputParameterSourceKind
+         * @enum {string}
+         */
+        InputParameterSourceKind: "literal" | "variable" | "externalFile" | "jobOutput";
+        /** JobDefinition */
+        JobDefinition: {
+            /** Id */
+            id: string;
+            /** Name */
+            name?: string;
+            /**
+             * Scriptname
+             * @description Python file or registered script used by the job.
+             */
+            scriptName: string;
+            /**
+             * Environmentref
+             * @description Existing environment ID. If omitted, the server saves the default environment ID.
+             */
+            environmentRef?: string;
+            /** Timeoutseconds */
+            timeoutSeconds?: number;
+            /** Env */
+            env?: {
+                [key: string]: string;
+            };
+            /** Log File */
+            log_file?: string;
+            /**
+             * Parameters
+             * @description Optional parameter dictionary for the job.
+             */
+            parameters?: {
+                [key: string]: unknown;
+            };
+            /** Inputs */
+            inputs?: components["schemas"]["InputParameter"][];
+            /** Outputs */
+            outputs?: components["schemas"]["OutputParameter"][];
         } & {
             [key: string]: unknown;
         };
@@ -473,6 +556,11 @@ export interface components {
              */
             jobRevision?: number;
             /**
+             * Environmentref
+             * @description Immutable environment ID captured for this attempt. Older runs may omit it.
+             */
+            environmentRef?: string;
+            /**
              * Scriptrevisionid
              * @description Identifier of the exact registered script revision selected for this run.
              */
@@ -490,7 +578,7 @@ export interface components {
             timedOut: boolean;
             /** Artifacts */
             artifacts?: components["schemas"]["Artifact"][];
-            failure?: components["schemas"]["src__common__generated__models__RunFailure"];
+            failure?: components["schemas"]["RunFailure"];
             /**
              * Createdat
              * Format: date-time
@@ -506,14 +594,13 @@ export interface components {
         JobRunRequest: {
             /** Jobid */
             jobId: string;
-            context: components["schemas"]["RunContext-Input"];
+            context: components["schemas"]["RunContext"];
         };
         /**
          * JobRunState
          * @enum {string}
          */
         JobRunState: "pending" | "running" | "success" | "failed";
-        JsonValue: unknown;
         /** LogEntry */
         LogEntry: {
             /** Offset */
@@ -553,20 +640,26 @@ export interface components {
         };
         /** OutputParameter */
         OutputParameter: {
-            /** Name */
+            /**
+             * Name
+             * @description Name used when registering the result; unique within the job outputs.
+             */
             name: string;
+            type?: components["schemas"]["ArtifactType"];
             /**
              * Required
+             * @description A missing required output fails the run; an absent optional output is allowed.
              * @default false
              */
             required: boolean;
-            /** Schemaref */
+            /**
+             * Schemaref
+             * @description Optional output validation contract.
+             */
             schemaRef?: string | null;
-        } & {
-            [key: string]: unknown;
         };
         /** RunContext */
-        "RunContext-Input": {
+        RunContext: {
             /** Id */
             id: string;
             /**
@@ -579,277 +672,10 @@ export interface components {
                 [key: string]: unknown;
             };
             /** Upstreamartifacts */
-            upstreamArtifacts?: components["schemas"]["src__common__generated__models__ArtifactBinding"][];
-        };
-        /** RunContext */
-        "RunContext-Output": {
-            /** Id */
-            id: string;
-            /** Workflowrunid */
-            workflowRunId?: string | null;
-            /** Variables */
-            variables?: {
-                [key: string]: components["schemas"]["JsonValue"];
-            };
-            /** Upstreamartifacts */
-            upstreamArtifacts?: components["schemas"]["ArtifactBinding-Output"][];
-        } & {
-            [key: string]: unknown;
-        };
-        /** Script */
-        Script: {
-            /** Scriptid */
-            scriptId: string;
-            /** Name */
-            name: string;
-            /** Latestrevision */
-            latestRevision?: number;
-            /** Entrypoint */
-            entryPoint?: string;
-            /** Storageref */
-            storageRef?: string;
-            /** Revisions */
-            revisions?: components["schemas"]["ScriptRevision"][];
-        } & {
-            [key: string]: unknown;
-        };
-        /** ScriptRevision */
-        ScriptRevision: {
-            /** Id */
-            id: string;
-            /** Scriptid */
-            scriptId: string;
-            /** Revision */
-            revision: number;
-            /** Storageref */
-            storageRef: string;
-            /** Checksum */
-            checksum: string;
-            /** Entrypoint */
-            entryPoint?: string;
-        } & {
-            [key: string]: unknown;
-        };
-        /** ValidationError */
-        ValidationError: {
-            /** Location */
-            loc: (string | number)[];
-            /** Message */
-            msg: string;
-            /** Error Type */
-            type: string;
-            /** Input */
-            input?: unknown;
-            /** Context */
-            ctx?: Record<string, never>;
-        };
-        /** Workflow */
-        Workflow: {
-            /** Id */
-            id: string;
-            /** Revision */
-            revision: number;
-            /** Name */
-            name?: string;
-            definition?: components["schemas"]["WorkflowDefinition"];
-            /**
-             * Dagstatus
-             * @enum {string}
-             */
-            dagStatus?: "notBuilt" | "valid" | "invalid";
-            /**
-             * Createdat
-             * Format: date-time
-             */
-            createdAt?: string;
-            /**
-             * Updatedat
-             * Format: date-time
-             */
-            updatedAt?: string;
-        } & {
-            [key: string]: unknown;
-        };
-        /** WorkflowConfigurationRequest */
-        WorkflowConfigurationRequest: {
-            /** Name */
-            name?: string;
-            /** Yaml */
-            yaml: string;
-        } & {
-            [key: string]: unknown;
-        };
-        /** WorkflowDefinition */
-        WorkflowDefinition: {
-            /** Apiversion */
-            apiVersion?: string;
-            /** Name */
-            name?: string;
-            /** Externaldependencies */
-            externalDependencies?: string[];
-            /** Jobs */
-            jobs?: components["schemas"]["JobDefinition"][];
-            /** Start */
-            start?: string;
-            /** Finish */
-            finish?: string[];
-        } & {
-            [key: string]: unknown;
-        };
-        /** WorkflowDetails */
-        WorkflowDetails: {
-            /** Id */
-            id: string;
-            /** Revision */
-            revision: number;
-            /** Name */
-            name?: string;
-            definition?: components["schemas"]["WorkflowDefinition"];
-            /**
-             * Dagstatus
-             * @enum {string}
-             */
-            dagStatus?: "notBuilt" | "valid" | "invalid";
-            /**
-             * Createdat
-             * Format: date-time
-             */
-            createdAt?: string;
-            /**
-             * Updatedat
-             * Format: date-time
-             */
-            updatedAt?: string;
-            /**
-             * Yaml
-             * @description Original YAML text of the current workflow revision.
-             */
-            yaml: string;
-        } & {
-            [key: string]: unknown;
-        };
-        /** JobDefinition */
-        JobDefinition: {
-            /** Id */
-            id: string;
-            /** Scriptname */
-            scriptName: string;
-            /** Environmentref */
-            environmentRef?: string;
-            /** Timeoutseconds */
-            timeoutSeconds?: number;
-            /** Parameters */
-            parameters?: {
-                [key: string]: components["schemas"]["JsonValue"];
-            };
-            /** Inputs */
-            inputs?: components["schemas"]["InputParameter"][];
-            /** Outputs */
-            outputs?: components["schemas"]["OutputParameter"][];
-        } & {
-            [key: string]: unknown;
-        };
-        /** WorkflowJobState */
-        WorkflowJobState: {
-            /** Jobid */
-            jobId: string;
-            /** Runid */
-            runId?: string | null;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "pending" | "running" | "success" | "failed" | "skipped";
-            /** Reason */
-            reason?: string | null;
-            /** Startedat */
-            startedAt?: string | null;
-            /** Finishedat */
-            finishedAt?: string | null;
-        } & {
-            [key: string]: unknown;
-        };
-        /** WorkflowRun */
-        WorkflowRun: {
-            /** Id */
-            id: string;
-            /** Workflowid */
-            workflowId: string;
-            /** Workflowrevision */
-            workflowRevision: number;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "pending" | "running" | "success" | "failed";
-            dag: components["schemas"]["DependencyGraph"];
-            context: components["schemas"]["RunContext-Output"];
-            /** Jobstates */
-            jobStates: components["schemas"]["WorkflowJobState"][];
-            failure?: components["schemas"]["src__api__schemas__RunFailure"];
-            /** Startedat */
-            startedAt?: string | null;
-            /** Finishedat */
-            finishedAt?: string | null;
-        } & {
-            [key: string]: unknown;
-        };
-        /** WorkflowRunRequest */
-        WorkflowRunRequest: {
-            /** Startjob */
-            startJob?: string;
-            /** Finishjobs */
-            finishJobs?: string[];
-            /** Variables */
-            variables?: {
-                [key: string]: components["schemas"]["JsonValue"];
-            };
-            /** Artifactbindings */
-            artifactBindings?: components["schemas"]["src__api__schemas__ArtifactBinding"][];
-            /** Timeoutseconds */
-            timeoutSeconds?: number;
-        } & {
-            [key: string]: unknown;
-        };
-        /** ArtifactBinding */
-        src__api__schemas__ArtifactBinding: {
-            /** Jobid */
-            jobId: string;
-            /** Outputname */
-            outputName: string;
-            /** Artifactid */
-            artifactId: string;
-            /** Runid */
-            runId?: string | null;
-        } & {
-            [key: string]: unknown;
+            upstreamArtifacts?: components["schemas"]["ArtifactBinding"][];
         };
         /** RunFailure */
-        src__api__schemas__RunFailure: {
-            /** Runid */
-            runId: string;
-            /** Step */
-            step: string;
-            /** Code */
-            code: string;
-            /** Message */
-            message: string;
-        } & {
-            [key: string]: unknown;
-        };
-        /** ArtifactBinding */
-        src__common__generated__models__ArtifactBinding: {
-            /** Jobid */
-            jobId: string;
-            /** Outputname */
-            outputName: string;
-            /** Artifactid */
-            artifactId: string;
-            /** Runid */
-            runId?: string | null;
-        };
-        /** RunFailure */
-        src__common__generated__models__RunFailure: {
+        RunFailure: {
             /** Runid */
             runId: string;
             /**
@@ -874,6 +700,254 @@ export interface components {
              */
             secondaryErrors?: string[];
         };
+        /** Script */
+        Script: {
+            /**
+             * Scriptid
+             * @description Registered script identity.
+             */
+            scriptId: string;
+            /**
+             * Name
+             * @description Unique registration name used by job definitions.
+             */
+            name: string;
+            /**
+             * Latestrevision
+             * @description Highest registered revision number.
+             */
+            latestRevision?: number;
+            /**
+             * Entrypoint
+             * @description Default callable used as script entry point.
+             */
+            entryPoint?: string;
+            /**
+             * Storageref
+             * @description Location of the stored script content.
+             */
+            storageRef?: string;
+            /** Revisions */
+            revisions?: components["schemas"]["ScriptRevision"][];
+        };
+        /** ScriptRevision */
+        ScriptRevision: {
+            /**
+             * Id
+             * @description Immutable pinned snapshot identity.
+             */
+            id: string;
+            /** Scriptid */
+            scriptId: string;
+            /**
+             * Revision
+             * @description Exact registered revision; the orchestrator never silently uses latest.
+             */
+            revision: number;
+            /**
+             * Storageref
+             * @description Location of this revision's content.
+             */
+            storageRef: string;
+            /**
+             * Checksum
+             * @description Verified content checksum used again after copying into the workspace.
+             */
+            checksum: string;
+            /** Entrypoint */
+            entryPoint?: string;
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
+        };
+        /** Workflow */
+        Workflow: {
+            /** Id */
+            id: string;
+            /** Name */
+            name?: string;
+            /** Revision */
+            revision: number;
+            definition?: components["schemas"]["WorkflowDefinition"];
+            /** @description Whether the stored dependency graph matches this revision. */
+            dagStatus?: components["schemas"]["WorkflowDagStatus"];
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt?: string;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt?: string;
+        };
+        /** WorkflowConfigurationRequest */
+        WorkflowConfigurationRequest: {
+            /**
+             * Name
+             * @description Optional display name for the workflow.
+             */
+            name?: string;
+            /**
+             * Yaml
+             * @description Declarative workflow configuration: external dependencies, list of
+             *     jobs with input/output artifacts and Python file paths, optional
+             *     parameter dictionaries, and start/finish jobs.
+             */
+            yaml: string;
+        };
+        /**
+         * WorkflowDagStatus
+         * @enum {string}
+         */
+        WorkflowDagStatus: "notBuilt" | "valid" | "invalid";
+        /** WorkflowDefinition */
+        WorkflowDefinition: {
+            /** Apiversion */
+            apiVersion?: string;
+            /** Name */
+            name?: string;
+            /** Description */
+            description?: string;
+            /** Env */
+            env?: {
+                [key: string]: string;
+            };
+            /**
+             * Externaldependencies
+             * @description External inputs supplied at run time rather than produced by jobs.
+             */
+            externalDependencies?: string[];
+            /** Jobs */
+            jobs?: components["schemas"]["JobDefinition"][];
+            /**
+             * Start
+             * @description Entry job of the workflow.
+             */
+            start?: string;
+            /**
+             * Finish
+             * @description Exit jobs of the workflow.
+             */
+            finish?: string[];
+        } & {
+            [key: string]: unknown;
+        };
+        /** WorkflowDetails */
+        WorkflowDetails: {
+            /** Id */
+            id: string;
+            /** Name */
+            name?: string;
+            /** Revision */
+            revision: number;
+            definition?: components["schemas"]["WorkflowDefinition"];
+            /** @description Whether the stored dependency graph matches this revision. */
+            dagStatus?: components["schemas"]["WorkflowDagStatus"];
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt?: string;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt?: string;
+            /**
+             * Yaml
+             * @description Original YAML text of the current workflow revision.
+             */
+            yaml: string;
+        };
+        /** WorkflowJobState */
+        WorkflowJobState: {
+            /** Jobid */
+            jobId: string;
+            /**
+             * Runid
+             * @description Job run identifier, absent for pending or skipped jobs.
+             */
+            runId?: string | null;
+            state: components["schemas"]["WorkflowJobStateState"];
+            /**
+             * Reason
+             * @description Skip reason when the state is skipped.
+             */
+            reason?: string | null;
+            /** Startedat */
+            startedAt?: string | null;
+            /** Finishedat */
+            finishedAt?: string | null;
+        };
+        /**
+         * WorkflowJobStateState
+         * @enum {string}
+         */
+        WorkflowJobStateState: "pending" | "running" | "success" | "failed" | "skipped";
+        /** WorkflowRun */
+        WorkflowRun: {
+            /** Id */
+            id: string;
+            /** Workflowid */
+            workflowId: string;
+            /** Workflowrevision */
+            workflowRevision?: number;
+            /** @description Failed if a required job failed; success when all reachable jobs succeeded. */
+            state: components["schemas"]["WorkflowRunState"];
+            dag?: components["schemas"]["DependencyGraph"];
+            context?: components["schemas"]["RunContext"];
+            /** Jobstates */
+            jobStates?: components["schemas"]["WorkflowJobState"][];
+            failure?: components["schemas"]["RunFailure"];
+            /** Startedat */
+            startedAt?: string | null;
+            /** Finishedat */
+            finishedAt?: string | null;
+        };
+        /** WorkflowRunRequest */
+        WorkflowRunRequest: {
+            /**
+             * Startjob
+             * @description Optional entry job; defaults to the workflow start job.
+             */
+            startJob?: string;
+            /**
+             * Finishjobs
+             * @description Optional selected exit jobs.
+             */
+            finishJobs?: string[];
+            /**
+             * Variables
+             * @description Run variable overrides added to the frozen context.
+             */
+            variables?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Artifactbindings
+             * @description Upstream artifacts supplied to the selected start job.
+             */
+            artifactBindings?: components["schemas"]["ArtifactBinding"][];
+            /** Timeoutseconds */
+            timeoutSeconds?: number;
+        };
+        /**
+         * WorkflowRunState
+         * @enum {string}
+         */
+        WorkflowRunState: "pending" | "running" | "success" | "failed";
     };
     responses: never;
     parameters: never;
@@ -913,12 +987,18 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** Name */
+                    /**
+                     * Name
+                     * @description Optional display name for the workflow.
+                     */
                     name?: string;
-                    /** Yaml */
+                    /**
+                     * Yaml
+                     * @description Declarative workflow configuration: external dependencies, list of
+                     *     jobs with input/output artifacts and Python file paths, optional
+                     *     parameter dictionaries, and start/finish jobs.
+                     */
                     yaml: string;
-                } & {
-                    [key: string]: unknown;
                 };
                 "application/yaml": string;
             };
