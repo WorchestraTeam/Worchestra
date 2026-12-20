@@ -3,8 +3,10 @@ import json
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import ValidationError
 
+from src.common.generated.models import Workflow, WorkflowConfigurationRequest, WorkflowDetails
+
 from .errors import ApiError, validation_details
-from .schemas import DependencyGraph, ErrorResponse, Workflow, WorkflowConfigurationRequest, WorkflowDetails
+from .schemas import DependencyGraph, ErrorResponse
 from .workflow_dag import build_dependency_graph, get_dependency_graph, save_dependency_graph
 from .workflow_service import WorkflowDefinitionController
 from .workflow_store import WorkflowDefinitionStore

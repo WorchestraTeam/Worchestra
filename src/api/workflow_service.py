@@ -4,15 +4,15 @@ from datetime import datetime
 import yaml
 from pydantic import MISSING, ValidationError
 
-from src.common.generated.models import WorkflowDefinition
-
-from .errors import ApiError, validation_details
-from .schemas import (
-    ErrorDetail,
+from src.common.generated.models import (
     Workflow,
     WorkflowConfigurationRequest,
+    WorkflowDefinition,
     WorkflowDetails,
 )
+
+from .errors import ApiError, validation_details
+from .schemas import ErrorDetail
 from .workflow_format import normalize_workflow_document
 from .workflow_store import WorkflowDefinitionStore
 
@@ -59,7 +59,7 @@ class WorkflowDefinitionController:
 
     def save_configuration(self, request: WorkflowConfigurationRequest) -> Workflow:
         definition = self.parse_definition(request.yaml)
-        name = request.name if request.name is not None else definition.name
+        name = request.name if request.name is not MISSING else definition.name
         if name is MISSING:
             name = ""
         return self._to_workflow(self.store.create(name, request.yaml), definition)
@@ -69,7 +69,7 @@ class WorkflowDefinitionController:
     ) -> Workflow:
         self.store.get(workflow_id)
         definition = self.parse_definition(request.yaml)
-        name = request.name if request.name is not None else definition.name
+        name = request.name if request.name is not MISSING else definition.name
         if name is MISSING:
             name = ""
         return self._to_workflow(self.store.replace(workflow_id, name, request.yaml), definition)

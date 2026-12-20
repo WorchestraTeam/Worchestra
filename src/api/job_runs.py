@@ -77,7 +77,8 @@ def get_job(job_id: str) -> Job:
     # Until standalone jobs are stored, only an unambiguous workflow job can be run.
     matches = [
         (job, workflow.revision)
-        for workflow in workflows.list() if workflow.definition and workflow.definition.jobs is not MISSING
+        for workflow in workflows.list()
+        if workflow.definition is not MISSING and workflow.definition.jobs is not MISSING
         for job in workflow.definition.jobs if job.id == job_id
     ]
     if not matches:

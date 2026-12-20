@@ -11,8 +11,6 @@ from pydantic import (
 )
 from pydantic_core import CoreSchema
 
-from src.common.generated.models import WorkflowDefinition
-
 
 class ApiModel(BaseModel):
     model_config = ConfigDict(strict=True, extra="allow")
@@ -76,25 +74,6 @@ class Script(ApiModel):
     entryPoint: str | None = None
     storageRef: str | None = None
     revisions: list[ScriptRevision] | None = None
-
-
-class WorkflowConfigurationRequest(ApiModel):
-    name: str | None = None
-    yaml: str
-
-
-class Workflow(ApiModel):
-    id: str
-    revision: int
-    name: str | None = None
-    definition: WorkflowDefinition | None = None
-    dagStatus: Literal["notBuilt", "valid", "invalid"] | None = None
-    createdAt: datetime | None = None
-    updatedAt: datetime | None = None
-
-
-class WorkflowDetails(Workflow):
-    yaml: str = Field(description="Original YAML text of the current workflow revision.")
 
 
 class DAGNode(ApiModel):
