@@ -1,6 +1,7 @@
 import json
 from datetime import datetime, timezone
 
+from src.common.generated.models import ArtifactType
 from src.common.input import InputSrc
 from src.job.job import Job
 from src.workflow.dag import DAGException
@@ -14,7 +15,7 @@ from .schemas import DAGDependency, DAGError, DAGNode, DependencyGraph, InputPar
 
 
 def _engine_input(port: InputParameter) -> dict:
-    spec = {"type": port.model_extra.get("type", "file"), "required": port.required}
+    spec = {"type": port.type or ArtifactType.file, "required": port.required}
     if port.sourceKind == "jobOutput":
         reference = (port.sourceRef or "").replace("/", ".", 1)
         if len(reference.split(".")) != 2 or not all(reference.split(".")):
@@ -38,7 +39,7 @@ def _engine_workflow(definition: WorkflowDefinition) -> EngineWorkflow:
         seen.add(job.id)
         inputs = {port.name: _engine_input(port) for port in job.inputs or []}
         outputs = {
-            port.name: {"type": port.model_extra.get("type", "file"), "required": port.required}
+            port.name: {"type": port.type or ArtifactType.file, "required": port.required}
             for port in job.outputs or []
         }
         if len(inputs) != len(job.inputs or []) or len(outputs) != len(job.outputs or []):

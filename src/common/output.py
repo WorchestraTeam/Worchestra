@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Dict
 from src.workflow.parse_exception import ParseException
-from src.common.artifact import ArtifactType
+from src.common.generated.models import ArtifactType
 
 @dataclass
 class Output:
@@ -25,7 +25,7 @@ class Output:
         if spec is None or "type" not in spec:
             raise ParseException("Output must have a type")
 
-        type_ = ArtifactType.from_type(spec["type"])
+        type_ = ArtifactType(spec["type"])
         required = spec.get("required", False)
 
         return Output(id, type_, required)

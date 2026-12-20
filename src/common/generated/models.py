@@ -43,6 +43,15 @@ class ScriptRevision(BaseModel):
     entry_point: str | MISSING = Field(MISSING, alias='entryPoint')
 
 
+class ArtifactType(StrEnum):
+    file = 'file'
+    int = 'int'
+    str = 'str'
+    float = 'float'
+    bool = 'bool'
+    dict = 'dict'
+
+
 class InputParameterSourceKind(StrEnum):
     literal = 'literal'
     variable = 'variable'
@@ -58,6 +67,7 @@ class InputParameter(BaseModel):
         ...,
         description='Name used by the script through the SDK; unique within the job inputs.',
     )
+    type: ArtifactType | MISSING = MISSING
     source_kind: InputParameterSourceKind = Field(..., alias='sourceKind')
     source_ref: str | None | MISSING = Field(
         MISSING,
@@ -83,6 +93,7 @@ class OutputParameter(BaseModel):
         ...,
         description='Name used when registering the result; unique within the job outputs.',
     )
+    type: ArtifactType | MISSING = MISSING
     required: bool = Field(
         False,
         description='A missing required output fails the run; an absent optional output is allowed.',

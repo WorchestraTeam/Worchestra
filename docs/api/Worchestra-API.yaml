@@ -1219,6 +1219,10 @@ components:
           type: string
           format: date-time
 
+    ArtifactType:
+      type: string
+      enum: [file, int, str, float, bool, dict]
+
     InputParameter:
       type: object
       required: [name, sourceKind]
@@ -1229,6 +1233,8 @@ components:
         name:
           type: string
           description: Name used by the script through the SDK; unique within the job inputs.
+        type:
+          $ref: '#/components/schemas/ArtifactType'
         sourceKind:
           type: string
           enum: [literal, variable, externalFile, jobOutput]
@@ -1260,6 +1266,8 @@ components:
         name:
           type: string
           description: Name used when registering the result; unique within the job outputs.
+        type:
+          $ref: '#/components/schemas/ArtifactType'
         required:
           type: boolean
           default: false

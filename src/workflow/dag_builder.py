@@ -1,7 +1,7 @@
 from src.workflow.dag import DAG, DAGException
 from src.workflow.workflow import Workflow
 from src.common.input import InputSrc
-from src.common.artifact import ArtifactType
+from src.common.generated.models import ArtifactType
 from typing import Dict, Set, Tuple
 import networkx as nx
 

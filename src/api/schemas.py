@@ -12,6 +12,8 @@ from pydantic import (
 )
 from pydantic_core import CoreSchema
 
+from src.common.generated.models import ArtifactType
+
 
 class ApiModel(BaseModel):
     model_config = ConfigDict(strict=True, extra="allow")
@@ -81,6 +83,7 @@ class InputParameter(ApiModel):
     nullable_fields = frozenset({"sourceRef", "sourceValue", "schemaRef"})
 
     name: str
+    type: ArtifactType | None = Field(default=None, strict=False)
     sourceKind: Literal["literal", "variable", "externalFile", "jobOutput"]
     sourceRef: str | None = None
     sourceValue: str | None = None
@@ -92,6 +95,7 @@ class OutputParameter(ApiModel):
     nullable_fields = frozenset({"schemaRef"})
 
     name: str
+    type: ArtifactType | None = Field(default=None, strict=False)
     required: bool = False
     schemaRef: str | None = None
 
