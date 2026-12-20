@@ -15,7 +15,7 @@ tags:
   - name: jobs
     description: Configure jobs, including input and output parameters (UC01, UC09, UC10).
   - name: environments
-    description: Versioned Python execution environments (UC04).
+    description: Immutable Python execution environments (UC04).
   - name: variables
     description: Namespace variables used as job input sources (UC05 - Manage variables).
   - name: files
@@ -32,7 +32,6 @@ tags:
     description: Inspect and retrieve published job outputs (UC14).
 
 paths:
-
   /scripts:
     post:
       tags: [scripts]
@@ -61,65 +60,65 @@ paths:
                   type: string
                   description: Optional callable inside the script used as entry point.
       responses:
-        '201':
+        "201":
           description: Script registered and available for jobs.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Script'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationFailed'
+                $ref: "#/components/schemas/Script"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
     get:
       tags: [scripts]
       operationId: listScripts
       summary: List registered scripts
       responses:
-        '200':
+        "200":
           description: Registered scripts.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/Script'
+                  $ref: "#/components/schemas/Script"
 
   /scripts/{scriptName}:
     parameters:
-      - $ref: '#/components/parameters/scriptNameParam'
+      - $ref: "#/components/parameters/scriptNameParam"
     get:
       tags: [scripts]
       operationId: getScript
       summary: Get a registered script and its revisions
       responses:
-        '200':
+        "200":
           description: Script registration.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Script'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: "#/components/schemas/Script"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /scripts/{scriptName}/revisions:
     parameters:
-      - $ref: '#/components/parameters/scriptNameParam'
+      - $ref: "#/components/parameters/scriptNameParam"
     get:
       tags: [scripts]
       operationId: listScriptRevisions
       summary: List immutable revisions of a registered script
       responses:
-        '200':
+        "200":
           description: Script revisions, newest first.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/ScriptRevision'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                  $ref: "#/components/schemas/ScriptRevision"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /jobs:
     post:
@@ -134,48 +133,48 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/JobDraft'
+              $ref: "#/components/schemas/JobDraft"
       responses:
-        '201':
+        "201":
           description: Job created.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Job'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationFailed'
+                $ref: "#/components/schemas/Job"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
     get:
       tags: [jobs]
       operationId: listJobs
       summary: List job definitions
       responses:
-        '200':
+        "200":
           description: Job definitions.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/Job'
+                  $ref: "#/components/schemas/Job"
 
   /jobs/{jobId}:
     parameters:
-      - $ref: '#/components/parameters/jobIdParam'
+      - $ref: "#/components/parameters/jobIdParam"
     get:
       tags: [jobs]
       operationId: getJob
       summary: Get a job definition
       responses:
-        '200':
+        "200":
           description: Job definition.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Job'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: "#/components/schemas/Job"
+        "404":
+          $ref: "#/components/responses/NotFound"
     put:
       tags: [jobs]
       operationId: configureJob
@@ -188,39 +187,39 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/JobDraft'
+              $ref: "#/components/schemas/JobDraft"
       responses:
-        '200':
+        "200":
           description: Updated job definition.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Job'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationFailed'
+                $ref: "#/components/schemas/Job"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
 
   /jobs/{jobId}/inputs:
     parameters:
-      - $ref: '#/components/parameters/jobIdParam'
+      - $ref: "#/components/parameters/jobIdParam"
     get:
       tags: [jobs]
       operationId: listInputParameters
       summary: List declared input parameters of a job
       responses:
-        '200':
+        "200":
           description: Input parameter declarations.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/InputParameter'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                  $ref: "#/components/schemas/InputParameter"
+        "404":
+          $ref: "#/components/responses/NotFound"
     post:
       tags: [jobs]
       operationId: configureInputParameter
@@ -234,25 +233,25 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/InputParameter'
+              $ref: "#/components/schemas/InputParameter"
       responses:
-        '201':
+        "201":
           description: Input parameter saved in the job definition.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InputParameter'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationFailed'
+                $ref: "#/components/schemas/InputParameter"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
 
   /jobs/{jobId}/inputs/{inputName}:
     parameters:
-      - $ref: '#/components/parameters/jobIdParam'
-      - $ref: '#/components/parameters/inputNameParam'
+      - $ref: "#/components/parameters/jobIdParam"
+      - $ref: "#/components/parameters/inputNameParam"
     put:
       tags: [jobs]
       operationId: updateInputParameter
@@ -262,46 +261,46 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/InputParameter'
+              $ref: "#/components/schemas/InputParameter"
       responses:
-        '200':
+        "200":
           description: Updated input parameter.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InputParameter'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/ValidationFailed'
+                $ref: "#/components/schemas/InputParameter"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
     delete:
       tags: [jobs]
       operationId: deleteInputParameter
       summary: Remove an input parameter from a job
       responses:
-        '204':
+        "204":
           description: Input parameter removed.
-        '404':
-          $ref: '#/components/responses/NotFound'
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /jobs/{jobId}/outputs:
     parameters:
-      - $ref: '#/components/parameters/jobIdParam'
+      - $ref: "#/components/parameters/jobIdParam"
     get:
       tags: [jobs]
       operationId: listOutputParameters
       summary: List declared output parameters of a job
       responses:
-        '200':
+        "200":
           description: Output parameter declarations.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/OutputParameter'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                  $ref: "#/components/schemas/OutputParameter"
+        "404":
+          $ref: "#/components/responses/NotFound"
     post:
       tags: [jobs]
       operationId: configureOutputParameter
@@ -315,25 +314,25 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/OutputParameter'
+              $ref: "#/components/schemas/OutputParameter"
       responses:
-        '201':
+        "201":
           description: Output parameter saved in the job definition.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OutputParameter'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationFailed'
+                $ref: "#/components/schemas/OutputParameter"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
 
   /jobs/{jobId}/outputs/{outputName}:
     parameters:
-      - $ref: '#/components/parameters/jobIdParam'
-      - $ref: '#/components/parameters/outputNameParam'
+      - $ref: "#/components/parameters/jobIdParam"
+      - $ref: "#/components/parameters/outputNameParam"
     put:
       tags: [jobs]
       operationId: updateOutputParameter
@@ -344,123 +343,112 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/OutputParameter'
+              $ref: "#/components/schemas/OutputParameter"
       responses:
-        '200':
+        "200":
           description: Updated output parameter.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OutputParameter'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationFailed'
+                $ref: "#/components/schemas/OutputParameter"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
     delete:
       tags: [jobs]
       operationId: deleteOutputParameter
       summary: Remove an output parameter from a job
       responses:
-        '204':
+        "204":
           description: Output parameter removed.
-        '404':
-          $ref: '#/components/responses/NotFound'
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /environments:
     post:
       tags: [environments]
       operationId: createEnvironment
-      summary: Create a versioned execution environment
+      summary: Create an immutable Python execution environment
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ExecutionEnvironment'
+              $ref: "#/components/schemas/EnvironmentCreateRequest"
+          application/yaml:
+            schema:
+              $ref: "#/components/schemas/EnvironmentCreateRequest"
       responses:
-        '201':
-          description: Environment created.
+        "201":
+          description: The environment is ready for use.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ExecutionEnvironment'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationFailed'
+                $ref: "#/components/schemas/ExecutionEnvironment"
+        "422":
+          description: Invalid definition, unsupported Python version or unsatisfiable requirements.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Environment preparation failed. No environment was published.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
     get:
       tags: [environments]
       operationId: listEnvironments
       summary: List execution environments
       responses:
-        '200':
+        "200":
           description: Execution environments.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/ExecutionEnvironment'
+                  $ref: "#/components/schemas/ExecutionEnvironment"
 
   /environments/{environmentId}:
     parameters:
-      - $ref: '#/components/parameters/environmentIdParam'
+      - $ref: "#/components/parameters/environmentIdParam"
     get:
       tags: [environments]
       operationId: getEnvironment
       summary: Get an execution environment
       responses:
-        '200':
+        "200":
           description: Execution environment.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ExecutionEnvironment'
-        '404':
-          $ref: '#/components/responses/NotFound'
-    put:
-      tags: [environments]
-      operationId: updateEnvironment
-      summary: Create a new revision of an execution environment
-      description: A running job keeps using the environment revision pinned in its JobRevision.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ExecutionEnvironment'
-      responses:
-        '200':
-          description: Updated execution environment.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ExecutionEnvironment'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/ValidationFailed'
+                $ref: "#/components/schemas/ExecutionEnvironment"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /namespaces/{namespace}/variables:
     parameters:
-      - $ref: '#/components/parameters/namespaceParam'
+      - $ref: "#/components/parameters/namespaceParam"
     get:
       tags: [variables]
       operationId: listVariables
       summary: List variables in a namespace
       responses:
-        '200':
+        "200":
           description: Namespace variables.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/NamespaceVariable'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                  $ref: "#/components/schemas/NamespaceVariable"
+        "404":
+          $ref: "#/components/responses/NotFound"
     post:
       tags: [variables]
       operationId: createVariable
@@ -471,69 +459,69 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/NamespaceVariable'
+              $ref: "#/components/schemas/NamespaceVariable"
       responses:
-        '201':
+        "201":
           description: Variable saved and available as an input source.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/NamespaceVariable'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationFailed'
+                $ref: "#/components/schemas/NamespaceVariable"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
 
   /namespaces/{namespace}/variables/{variableName}:
     parameters:
-      - $ref: '#/components/parameters/namespaceParam'
-      - $ref: '#/components/parameters/variableNameParam'
+      - $ref: "#/components/parameters/namespaceParam"
+      - $ref: "#/components/parameters/variableNameParam"
     put:
       tags: [variables]
       operationId: updateVariable
       summary: Update a namespace variable
       responses:
-        '200':
+        "200":
           description: Updated variable.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/NamespaceVariable'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/ValidationFailed'
+                $ref: "#/components/schemas/NamespaceVariable"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
     delete:
       tags: [variables]
       operationId: deleteVariable
       summary: Delete a namespace variable
       description: Deletion is refused while jobs still reference the variable.
       responses:
-        '204':
+        "204":
           description: Variable deleted.
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /namespaces/{namespace}/files:
     parameters:
-      - $ref: '#/components/parameters/namespaceParam'
+      - $ref: "#/components/parameters/namespaceParam"
     get:
       tags: [files]
       operationId: listExternalFiles
       summary: List external input files of a namespace
       responses:
-        '200':
+        "200":
           description: External input files.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/ExternalFile'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                  $ref: "#/components/schemas/ExternalFile"
+        "404":
+          $ref: "#/components/responses/NotFound"
     post:
       tags: [files]
       operationId: provideExternalInputFile
@@ -554,35 +542,35 @@ paths:
                   type: string
                   description: Registration name; defaults to the uploaded file name.
       responses:
-        '201':
+        "201":
           description: File stored and available as an input source.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ExternalFile'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationFailed'
+                $ref: "#/components/schemas/ExternalFile"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
 
   /namespaces/{namespace}/files/{fileName}:
     parameters:
-      - $ref: '#/components/parameters/namespaceParam'
-      - $ref: '#/components/parameters/fileNameParam'
+      - $ref: "#/components/parameters/namespaceParam"
+      - $ref: "#/components/parameters/fileNameParam"
     get:
       tags: [files]
       operationId: downloadExternalFile
       summary: Retrieve an external input file
       responses:
-        '200':
+        "200":
           description: File content.
           content:
             application/octet-stream:
               schema:
                 type: string
                 format: binary
-        '404':
-          $ref: '#/components/responses/NotFound'
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /workflows:
     post:
@@ -599,52 +587,52 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/WorkflowConfigurationRequest'
+              $ref: "#/components/schemas/WorkflowConfigurationRequest"
           application/yaml:
             schema:
               type: string
               description: Raw declarative workflow configuration document.
       responses:
-        '201':
+        "201":
           description: Workflow definition saved and ready for validation and DAG construction.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Workflow'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationFailed'
+                $ref: "#/components/schemas/Workflow"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
     get:
       tags: [workflows]
       operationId: listWorkflows
       summary: List workflow definitions
       responses:
-        '200':
+        "200":
           description: Workflow definitions.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/Workflow'
+                  $ref: "#/components/schemas/Workflow"
 
   /workflows/{workflowId}:
     parameters:
-      - $ref: '#/components/parameters/workflowIdParam'
+      - $ref: "#/components/parameters/workflowIdParam"
     get:
       tags: [workflows]
       operationId: getWorkflow
       summary: View a workflow definition
       responses:
-        '200':
+        "200":
           description: Parsed workflow definition and the original YAML of its current revision.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WorkflowDetails'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: "#/components/schemas/WorkflowDetails"
+        "404":
+          $ref: "#/components/responses/NotFound"
     put:
       tags: [workflows]
       operationId: updateWorkflowDefinition
@@ -655,22 +643,22 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/WorkflowConfigurationRequest'
+              $ref: "#/components/schemas/WorkflowConfigurationRequest"
       responses:
-        '200':
+        "200":
           description: Updated workflow definition.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Workflow'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/ValidationFailed'
+                $ref: "#/components/schemas/Workflow"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
 
   /workflows/{workflowId}/dag:
     parameters:
-      - $ref: '#/components/parameters/workflowIdParam'
+      - $ref: "#/components/parameters/workflowIdParam"
     post:
       tags: [workflows]
       operationId: buildDAG
@@ -683,40 +671,40 @@ paths:
         never produce edges. Unresolved or ambiguous references are reported
         without returning a valid DAG.
       responses:
-        '200':
+        "200":
           description: Valid, acyclic dependency graph.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DependencyGraph'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
+                $ref: "#/components/schemas/DependencyGraph"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
           description: Graph could not be constructed.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DependencyGraph'
+                $ref: "#/components/schemas/DependencyGraph"
     get:
       tags: [workflows]
       operationId: getDAG
       summary: View the stored dependency graph
       description: Includes job nodes, dependency edges and current job states when a run is selected.
       responses:
-        '200':
+        "200":
           description: Dependency graph, including its validation state.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DependencyGraph'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: "#/components/schemas/DependencyGraph"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /workflows/{workflowId}/runs:
     parameters:
-      - $ref: '#/components/parameters/workflowIdParam'
+      - $ref: "#/components/parameters/workflowIdParam"
     post:
       tags: [workflow-runs]
       operationId: runWorkflow
@@ -732,45 +720,45 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/WorkflowRunRequest'
+              $ref: "#/components/schemas/WorkflowRunRequest"
       responses:
-        '202':
+        "202":
           description: Workflow run created and execution started.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WorkflowRun'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationFailed'
-        '503':
+                $ref: "#/components/schemas/WorkflowRun"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "503":
           description: The workflow executor is unavailable.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
     get:
       tags: [workflow-runs]
       operationId: listWorkflowRuns
       summary: List runs of a workflow
       responses:
-        '200':
+        "200":
           description: Workflow runs, newest first.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/WorkflowRun'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                  $ref: "#/components/schemas/WorkflowRun"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /workflow-runs/{runId}:
     parameters:
-      - $ref: '#/components/parameters/runIdParam'
+      - $ref: "#/components/parameters/runIdParam"
     get:
       tags: [workflow-runs]
       operationId: getWorkflowRun
@@ -779,33 +767,33 @@ paths:
         Returns general run information, its state, job states and links to
         logs and artifacts. The run itself is not modified.
       responses:
-        '200':
+        "200":
           description: Workflow run.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WorkflowRun'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: "#/components/schemas/WorkflowRun"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /workflow-runs/{runId}/jobs:
     parameters:
-      - $ref: '#/components/parameters/runIdParam'
+      - $ref: "#/components/parameters/runIdParam"
     get:
       tags: [workflow-runs]
       operationId: listWorkflowRunJobs
       summary: List job states of a workflow run
       responses:
-        '200':
+        "200":
           description: Jobs belonging to the run and their states.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/WorkflowJobState'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                  $ref: "#/components/schemas/WorkflowJobState"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /job-runs:
     post:
@@ -824,42 +812,42 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/JobRunRequest'
+              $ref: "#/components/schemas/JobRunRequest"
       responses:
-        '202':
+        "202":
           description: Job run created and execution started.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/JobRun'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationFailed'
+                $ref: "#/components/schemas/JobRun"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
 
   /job-runs/{runId}:
     parameters:
-      - $ref: '#/components/parameters/jobRunIdParam'
+      - $ref: "#/components/parameters/jobRunIdParam"
     get:
       tags: [job-runs]
       operationId: getJobRun
       summary: Get the current status and result of a job run
       description: Poll this endpoint using the run identifier returned by runJob.
       responses:
-        '200':
+        "200":
           description: Current run state, including the outcome when available.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/JobRun'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: "#/components/schemas/JobRun"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /job-runs/{runId}/log:
     parameters:
-      - $ref: '#/components/parameters/jobRunIdParam'
+      - $ref: "#/components/parameters/jobRunIdParam"
     get:
       tags: [logs]
       operationId: getJobLog
@@ -885,37 +873,37 @@ paths:
             maximum: 1000
             default: 200
       responses:
-        '200':
+        "200":
           description: Log page.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LogPage'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: "#/components/schemas/LogPage"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /job-runs/{runId}/artifacts:
     parameters:
-      - $ref: '#/components/parameters/jobRunIdParam'
+      - $ref: "#/components/parameters/jobRunIdParam"
     get:
       tags: [artifacts]
       operationId: listJobRunArtifacts
       summary: List artifacts published by a job run
       responses:
-        '200':
+        "200":
           description: Published artifacts with metadata and availability.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/Artifact'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                  $ref: "#/components/schemas/Artifact"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /artifacts/{artifactId}:
     parameters:
-      - $ref: '#/components/parameters/artifactIdParam'
+      - $ref: "#/components/parameters/artifactIdParam"
     get:
       tags: [artifacts]
       operationId: getArtifact
@@ -924,18 +912,18 @@ paths:
         Shows name, type, producing job run and availability. An optional
         output that was not produced has no artifact.
       responses:
-        '200':
+        "200":
           description: Artifact metadata.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Artifact'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: "#/components/schemas/Artifact"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /artifacts/{artifactId}/content:
     parameters:
-      - $ref: '#/components/parameters/artifactIdParam'
+      - $ref: "#/components/parameters/artifactIdParam"
     get:
       tags: [artifacts]
       operationId: downloadArtifact
@@ -944,7 +932,7 @@ paths:
         Returns the stored value as JSON for a value artifact or the stored
         file for a file artifact.
       responses:
-        '200':
+        "200":
           description: Artifact content.
           content:
             application/json:
@@ -953,13 +941,12 @@ paths:
               schema:
                 type: string
                 format: binary
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
 components:
-
   securitySchemes:
     bearerAuth:
       type: http
@@ -1063,22 +1050,21 @@ components:
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorResponse'
+            $ref: "#/components/schemas/ErrorResponse"
     Conflict:
       description: Name already used, or the resource is referenced by another job.
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorResponse'
+            $ref: "#/components/schemas/ErrorResponse"
     ValidationFailed:
       description: Definition is invalid or incompatible types/sources were declared.
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorResponse'
+            $ref: "#/components/schemas/ErrorResponse"
 
   schemas:
-
     ErrorResponse:
       type: object
       required: [code, message]
@@ -1095,7 +1081,7 @@ components:
         details:
           type: array
           items:
-            $ref: '#/components/schemas/ErrorDetail'
+            $ref: "#/components/schemas/ErrorDetail"
         traceId:
           type: string
           description: Correlation identifier for diagnostics.
@@ -1136,7 +1122,7 @@ components:
         revisions:
           type: array
           items:
-            $ref: '#/components/schemas/ScriptRevision'
+            $ref: "#/components/schemas/ScriptRevision"
 
     ScriptRevision:
       type: object
@@ -1174,7 +1160,8 @@ components:
           description: Exact script registration name/revision reference.
         environmentRef:
           type: string
-          description: Optional execution environment reference.
+          minLength: 1
+          description: Existing environment ID. If omitted, the server saves the default environment ID.
         timeoutSeconds:
           type: integer
           minimum: 1
@@ -1182,11 +1169,11 @@ components:
         inputs:
           type: array
           items:
-            $ref: '#/components/schemas/InputParameter'
+            $ref: "#/components/schemas/InputParameter"
         outputs:
           type: array
           items:
-            $ref: '#/components/schemas/OutputParameter'
+            $ref: "#/components/schemas/OutputParameter"
 
     Job:
       type: object
@@ -1203,18 +1190,19 @@ components:
           description: Current configuration revision.
         environmentRef:
           type: string
-          nullable: true
+          minLength: 1
+          description: ID of the immutable environment selected when saving this job.
         timeoutSeconds:
           type: integer
           minimum: 1
         inputs:
           type: array
           items:
-            $ref: '#/components/schemas/InputParameter'
+            $ref: "#/components/schemas/InputParameter"
         outputs:
           type: array
           items:
-            $ref: '#/components/schemas/OutputParameter'
+            $ref: "#/components/schemas/OutputParameter"
         createdAt:
           type: string
           format: date-time
@@ -1234,7 +1222,7 @@ components:
           type: string
           description: Name used by the script through the SDK; unique within the job inputs.
         type:
-          $ref: '#/components/schemas/ArtifactType'
+          $ref: "#/components/schemas/ArtifactType"
         sourceKind:
           type: string
           enum: [literal, variable, externalFile, jobOutput]
@@ -1267,7 +1255,7 @@ components:
           type: string
           description: Name used when registering the result; unique within the job outputs.
         type:
-          $ref: '#/components/schemas/ArtifactType'
+          $ref: "#/components/schemas/ArtifactType"
         required:
           type: boolean
           default: false
@@ -1277,22 +1265,54 @@ components:
           nullable: true
           description: Optional output validation contract.
 
+    EnvironmentCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [name, pythonVersion, requirements]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          description: Display name. Jobs reference the server-assigned ID.
+        pythonVersion:
+          type: string
+          minLength: 1
+          description: Requested Python version available on the execution host.
+          example: "3.12"
+        requirements:
+          type: array
+          description: Python package requirements. Use an empty list for no additional packages.
+          items:
+            type: string
+            minLength: 1
+          example: ["pandas==2.2.3"]
+
     ExecutionEnvironment:
       type: object
-      required: [id, revision, pythonExecutable]
-      description: Versioned Python environment selection recorded per run.
+      required: [id, name, pythonVersion, requirements]
+      description: Immutable, ready-to-use Python environment shared by jobs.
       properties:
         id:
           type: string
-        revision:
-          type: integer
-        pythonExecutable:
+          minLength: 1
+          description: Server-assigned identifier used as environmentRef.
+          example: env-42
+        name:
           type: string
-          description: Selected Python interpreter path.
-        dependencySpecRef:
+          minLength: 1
+        pythonVersion:
           type: string
-          nullable: true
-          description: Reference to the dependency specification used for verification.
+          description: Exact Python version selected by the server.
+          example: "3.12.8"
+        requirements:
+          type: array
+          description: Original package requirements supplied at creation.
+          items:
+            type: string
+            minLength: 1
+        createdAt:
+          type: string
+          format: date-time
 
     NamespaceVariable:
       type: object
@@ -1366,7 +1386,7 @@ components:
         jobs:
           type: array
           items:
-            $ref: '#/components/schemas/WorkflowJobDefinition'
+            $ref: "#/components/schemas/WorkflowJobDefinition"
         start:
           type: string
           description: Entry job of the workflow.
@@ -1387,6 +1407,8 @@ components:
           description: Python file or registered script used by the job.
         environmentRef:
           type: string
+          minLength: 1
+          description: Existing environment ID. If omitted, the server saves the default environment ID.
         timeoutSeconds:
           type: integer
           minimum: 1
@@ -1397,11 +1419,11 @@ components:
         inputs:
           type: array
           items:
-            $ref: '#/components/schemas/InputParameter'
+            $ref: "#/components/schemas/InputParameter"
         outputs:
           type: array
           items:
-            $ref: '#/components/schemas/OutputParameter'
+            $ref: "#/components/schemas/OutputParameter"
 
     Workflow:
       type: object
@@ -1414,7 +1436,7 @@ components:
         revision:
           type: integer
         definition:
-          $ref: '#/components/schemas/WorkflowDefinition'
+          $ref: "#/components/schemas/WorkflowDefinition"
         dagStatus:
           type: string
           enum: [notBuilt, valid, invalid]
@@ -1428,7 +1450,7 @@ components:
 
     WorkflowDetails:
       allOf:
-        - $ref: '#/components/schemas/Workflow'
+        - $ref: "#/components/schemas/Workflow"
         - type: object
           required: [yaml]
           properties:
@@ -1453,15 +1475,15 @@ components:
         nodes:
           type: array
           items:
-            $ref: '#/components/schemas/DAGNode'
+            $ref: "#/components/schemas/DAGNode"
         edges:
           type: array
           items:
-            $ref: '#/components/schemas/DAGDependency'
+            $ref: "#/components/schemas/DAGDependency"
         errors:
           type: array
           items:
-            $ref: '#/components/schemas/DAGError'
+            $ref: "#/components/schemas/DAGError"
 
     DAGNode:
       type: object
@@ -1531,7 +1553,7 @@ components:
         artifactBindings:
           type: array
           items:
-            $ref: '#/components/schemas/ArtifactBinding'
+            $ref: "#/components/schemas/ArtifactBinding"
           description: Upstream artifacts supplied to the selected start job.
         timeoutSeconds:
           type: integer
@@ -1552,15 +1574,15 @@ components:
           enum: [pending, running, success, failed]
           description: Failed if a required job failed; success when all reachable jobs succeeded.
         dag:
-          $ref: '#/components/schemas/DependencyGraph'
+          $ref: "#/components/schemas/DependencyGraph"
         context:
-          $ref: '#/components/schemas/RunContext'
+          $ref: "#/components/schemas/RunContext"
         jobStates:
           type: array
           items:
-            $ref: '#/components/schemas/WorkflowJobState'
+            $ref: "#/components/schemas/WorkflowJobState"
         failure:
-          $ref: '#/components/schemas/RunFailure'
+          $ref: "#/components/schemas/RunFailure"
         startedAt:
           type: string
           format: date-time
@@ -1604,7 +1626,7 @@ components:
         jobId:
           type: string
         context:
-          $ref: '#/components/schemas/RunContext'
+          $ref: "#/components/schemas/RunContext"
 
     JobRun:
       type: object
@@ -1628,6 +1650,10 @@ components:
         jobRevision:
           type: integer
           description: Configuration revision captured for this run.
+        environmentRef:
+          type: string
+          minLength: 1
+          description: Immutable environment ID captured for this attempt. Older runs may omit it.
         scriptRevisionId:
           type: string
           description: Identifier of the exact registered script revision selected for this run.
@@ -1642,9 +1668,9 @@ components:
         artifacts:
           type: array
           items:
-            $ref: '#/components/schemas/Artifact'
+            $ref: "#/components/schemas/Artifact"
         failure:
-          $ref: '#/components/schemas/RunFailure'
+          $ref: "#/components/schemas/RunFailure"
         createdAt:
           type: string
           format: date-time
@@ -1675,7 +1701,7 @@ components:
         upstreamArtifacts:
           type: array
           items:
-            $ref: '#/components/schemas/ArtifactBinding'
+            $ref: "#/components/schemas/ArtifactBinding"
 
     ArtifactBinding:
       type: object
@@ -1746,7 +1772,7 @@ components:
         entries:
           type: array
           items:
-            $ref: '#/components/schemas/LogEntry'
+            $ref: "#/components/schemas/LogEntry"
         nextOffset:
           type: integer
           minimum: 0
