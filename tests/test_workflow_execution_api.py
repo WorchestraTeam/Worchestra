@@ -1,5 +1,6 @@
 import json
 import os
+import platform
 import tempfile
 import unittest
 import venv
@@ -102,6 +103,21 @@ class WorkflowExecutionApiTests(unittest.TestCase):
         self.assertEqual(result.status_code, 200, result.text)
         self.assertEqual(result.json(), 42)
 
+    def test_workflow_uses_managed_and_default_environments(self):
+        created = self.client.post(
+            "/v1/environments", headers={"Content-Type": "application/yaml"},
+            content=f'name: analytics\npythonVersion: "{platform.python_version()}"\nrequirements: []',
+        )
+        self.assertEqual(created.status_code, 201, created.text)
+        ref = created.json()["id"]
+        self.assertEqual(self.client.get(f"/v1/environments/{ref}").json(), created.json())
+        workflow = WORKFLOW.replace("src: prepare.py", f"src: prepare.py\n    environmentRef: {ref}")
+        result = self._execute(workflow=workflow)
+        self.assertEqual(result["state"], "success", result)
+        for job in result["jobStates"]:
+            run = self.client.get(f"/v1/job-runs/{job['runId']}").json()
+            self.assertEqual(run["environmentRef"], ref if job["jobId"] == "prepare" else "default")
+
     def test_runs_job_in_the_environment_named_in_yaml(self):
         venv.EnvBuilder().create(self.environment)
         workflow = WORKFLOW.replace("src: prepare.py", "src: prepare.py\n    virtualenv: demo")
@@ -110,7 +126,7 @@ class WorkflowExecutionApiTests(unittest.TestCase):
         self.assertEqual(run["state"], "success", run)
         prepare = next(job for job in run["jobStates"] if job["jobId"] == "prepare")
         entries = self.client.get(f"/v1/job-runs/{prepare['runId']}/log").json()["entries"]
-        self.assertIn(str(self.environment), [entry["message"] for entry in entries])
+        self.assertIn(self.environment.resolve(), [Path(entry["message"]).resolve() for entry in entries])
 
     def test_unknown_environment_fails_only_the_job_and_its_dependents(self):
         workflow = WORKFLOW.replace("src: prepare.py", "src: prepare.py\n    virtualenv: missing")

@@ -116,7 +116,11 @@ def prepare_run(
     # The staged script runs from the workspace, outside the source tree.
     env = dict(environment or {})
     root = str(Path(__file__).resolve().parents[2])
-    pythonpath = env.get("PYTHONPATH", os.environ.get("PYTHONPATH"))
+    if python_executable and (python_executable.parent.parent / "pyvenv.cfg").is_file():
+        env["VIRTUAL_ENV"] = str(python_executable.parent.parent)
+        path = env.get("PATH", os.environ.get("PATH", os.defpath))
+        env["PATH"] = str(python_executable.parent) + os.pathsep + path
+    pythonpath = env.get("PYTHONPATH")
     env["PYTHONPATH"] = root + os.pathsep + pythonpath if pythonpath else root
     plan = ExecutionPlan(
         workspace=workspace,

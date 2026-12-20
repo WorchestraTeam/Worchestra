@@ -12,16 +12,32 @@ from src.common.generated.models import (
     WorkflowDetails,
 )
 
+from .environments import DEFAULT_ENVIRONMENT, configured_interpreters, lookup
 from .errors import ApiError, validation_details
 from .workflow_format import normalize_workflow_document
 from .workflow_store import WorkflowDefinitionStore
+
+
+def validate_environments(definition: WorkflowDefinition, original_jobs: dict | list) -> None:
+    known = set(configured_interpreters())
+    known.add(DEFAULT_ENVIRONMENT)
+    for job in definition.jobs:
+        ref = job.environment_ref
+        if ref in known:
+            continue
+        # Older YAML uses virtualenv names checked when the job starts.
+        if isinstance(original_jobs, dict) and "environmentRef" not in original_jobs[job.id]:
+            continue
+        if lookup(ref) is None:
+            raise ApiError(422, "ENVIRONMENT_NOT_FOUND", f"Задача {job.id}: неизвестное окружение {ref}")
+        known.add(ref)
 
 
 class WorkflowDefinitionController:
     def __init__(self, store: WorkflowDefinitionStore):
         self.store = store
 
-    def parse_definition(self, text: str) -> WorkflowDefinition:
+    def parse_definition(self, text: str, *, validate_refs: bool = False) -> WorkflowDefinition:
         try:
             configuration = yaml.safe_load(text)
         except yaml.YAMLError as error:
@@ -43,7 +59,17 @@ class WorkflowDefinitionController:
                     if isinstance(timeout, float) and timeout.is_integer():
                         job["timeoutSeconds"] = int(timeout)
             # Strict JSON validation accepts the string values of generated enums.
-            return WorkflowDefinition.model_validate_json(json.dumps(normalized), strict=True)
+            definition = WorkflowDefinition.model_validate_json(json.dumps(normalized), strict=True)
+            if definition.jobs is MISSING:
+                return definition
+
+            for job in definition.jobs:
+                if job.environment_ref is MISSING:
+                    job.environment_ref = DEFAULT_ENVIRONMENT
+
+            if validate_refs:
+                validate_environments(definition, configuration["jobs"])
+            return definition
         except ValidationError as error:
             raise ApiError(
                 422,
@@ -58,7 +84,7 @@ class WorkflowDefinitionController:
             ) from error
 
     def save_configuration(self, request: WorkflowConfigurationRequest) -> Workflow:
-        definition = self.parse_definition(request.yaml)
+        definition = self.parse_definition(request.yaml, validate_refs=True)
         name = request.name if request.name is not MISSING else definition.name
         if name is MISSING:
             name = ""
@@ -68,7 +94,7 @@ class WorkflowDefinitionController:
         self, workflow_id: str, request: WorkflowConfigurationRequest
     ) -> Workflow:
         self.store.get(workflow_id)
-        definition = self.parse_definition(request.yaml)
+        definition = self.parse_definition(request.yaml, validate_refs=True)
         name = request.name if request.name is not MISSING else definition.name
         if name is MISSING:
             name = ""

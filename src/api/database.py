@@ -21,6 +21,7 @@ def initialize_database():
 
     with database() as connection:
         connection.execute("BEGIN IMMEDIATE")
+        connection.execute("CREATE TABLE IF NOT EXISTS environments (id TEXT PRIMARY KEY, data TEXT NOT NULL)")
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS workflows (

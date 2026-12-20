@@ -7,6 +7,7 @@ from starlette.exceptions import HTTPException
 
 from .artifacts import router as artifacts_router
 from .database import initialize_database
+from .environments import ensure_default, router as environments_router
 from .errors import ApiError, handle_api_error, handle_http_error, handle_request_error
 from .job_runs import router as job_runs_router
 from .scripts import router as scripts_router
@@ -17,6 +18,7 @@ from .workflows import router as workflows_router
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     initialize_database()
+    ensure_default()
     yield
 
 
@@ -31,6 +33,7 @@ app.add_middleware(
 app.add_exception_handler(ApiError, handle_api_error)
 app.add_exception_handler(RequestValidationError, handle_request_error)
 app.add_exception_handler(HTTPException, handle_http_error)
+app.include_router(environments_router, prefix="/v1")
 app.include_router(workflows_router, prefix="/v1")
 app.include_router(workflow_runs_router, prefix="/v1")
 app.include_router(scripts_router, prefix="/v1")

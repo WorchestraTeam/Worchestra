@@ -26,7 +26,7 @@ class JobRunner:
         base_dir: Path = Path("."),
         artifacts_dir: Path | None = None,
         python_executable: Path | None = None,
-        python_environments: dict[str, Path] | None = None,
+        resolve_environment: Callable[[str], Path | None] | None = None,
         environment: dict[str, str] | None = None,
         resolve_script: Callable[[str], ScriptRevision] | None = None,
     ):
@@ -35,7 +35,7 @@ class JobRunner:
         self.base_dir = base_dir.resolve()
         self.artifact_store = ArtifactStore(store, artifacts_dir or self.runs_dir.parent / "artifacts")
         self.python_executable = python_executable
-        self.python_environments = None if python_environments is None else dict(python_environments)
+        self.resolve_environment = resolve_environment
         self.environment = dict(environment or {})
         self.resolve_script = resolve_script
         self.executor = ThreadPoolExecutor(thread_name_prefix="job")
@@ -45,6 +45,7 @@ class JobRunner:
         context = context.model_copy(deep=True)
         script = self.resolve_script(job.script_name) if self.resolve_script else None
         run = JobRun(
+            environment_ref=job.environment_ref,
             id=uuid4(), job_id=job.id, job_revision=job.revision,
             workflow_run_id=context.workflow_run_id, state=JobRunState.pending,
             started_at=None, finished_at=None, exit_code=None, artifacts=[],
@@ -81,8 +82,8 @@ class JobRunner:
             log_path = create_log_file(workspace)
             python = self.python_executable
             reference = job.environment_ref
-            if isinstance(reference, str) and reference and self.python_environments is not None:
-                python = self.python_environments.get(reference)
+            if isinstance(reference, str) and reference and self.resolve_environment is not None:
+                python = self.resolve_environment(reference)
                 if python is None:
                     raise ValueError(f"Неизвестное Python-окружение: {reference!r}")
                 if not python.is_file():

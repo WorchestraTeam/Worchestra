@@ -1,0 +1,36 @@
+name: sales-report
+jobs:
+  prepare:
+    src: prepare.py
+    environmentRef: default
+    inputs:
+      amounts:
+        type: str
+        const: "1200,850,950,1400"
+    outputs:
+      sales: {type: file, required: true}
+
+  total:
+    src: total.py
+    environmentRef: analytics
+    inputs:
+      sales: {type: file, job.output: prepare.sales, required: true}
+    outputs:
+      total: {type: int, required: true}
+
+  count:
+    src: count.py
+    environmentRef: analytics
+    inputs:
+      sales: {type: file, job.output: prepare.sales, required: true}
+    outputs:
+      count: {type: int, required: true}
+
+  report:
+    src: report.py
+    environmentRef: default
+    inputs:
+      total: {type: int, job.output: total.total, required: true}
+      count: {type: int, job.output: count.count, required: true}
+    outputs:
+      summary: {type: dict, required: true}
