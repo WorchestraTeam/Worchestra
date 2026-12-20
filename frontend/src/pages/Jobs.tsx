@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { ChevronRight, ListTodo, LoaderCircle, RefreshCw, Search } from "lucide-react";
+import { ChevronRight, ListTodo, LoaderCircle, Play, RefreshCw, Search } from "lucide-react";
 
 import { api } from "@/api/client";
+import StandaloneJobRun from "@/components/StandaloneJobRun";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,7 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@
 
 export default function Jobs() {
   const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState<{ workflowId: string; jobId: string } | null>(null);
   const { data, isPending, isError, error, isFetching, refetch } =
     api.useQuery("get", "/v1/workflows");
 
@@ -23,6 +25,9 @@ export default function Jobs() {
       workflowName: workflow.name || workflow.id,
     })),
   );
+
+  const selectedJob = jobs.find(({ workflowId, job }) =>
+    workflowId === selected?.workflowId && job.id === selected?.jobId);
 
   const query = search.trim().toLowerCase();
   const filtered = jobs.filter(({ job, workflowName, workflowId }) =>
@@ -45,6 +50,12 @@ export default function Jobs() {
           placeholder="Search jobs, workflows, scripts..." value={search}
           onChange={event => setSearch(event.target.value)} className="pl-9" />
       </div>
+
+      {selectedJob && <StandaloneJobRun
+        key={JSON.stringify([selectedJob.workflowId, selectedJob.job.id])}
+        job={selectedJob.job} workflowName={selectedJob.workflowName}
+        ambiguous={jobs.filter(({ job }) => job.id === selectedJob.job.id).length !== 1}
+        onClose={() => setSelected(null)} />}
 
       {isPending ? (
         <div className="flex items-center justify-center gap-2 py-12 text-muted-foreground">
@@ -83,6 +94,7 @@ export default function Jobs() {
                 <TableHead>Script</TableHead>
                 <TableHead>Environment</TableHead>
                 <TableHead>Timeout</TableHead>
+                <TableHead>Run</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -98,6 +110,16 @@ export default function Jobs() {
                   <TableCell>{job.scriptName}</TableCell>
                   <TableCell>{job.environmentRef ?? "—"}</TableCell>
                   <TableCell>{job.timeoutSeconds === undefined ? "—" : `${job.timeoutSeconds} s`}</TableCell>
+                  <TableCell>
+                    {jobs.filter(item => item.job.id === job.id).length > 1 ? (
+                      <span className="text-xs text-muted-foreground" title="Standalone runs require a unique job ID">Duplicate job ID</span>
+                    ) : (
+                      <Button size="sm" variant="outline"
+                        onClick={() => setSelected({ workflowId, jobId: job.id })}>
+                        <Play className="size-4" /> Run job
+                      </Button>
+                    )}
+                  </TableCell>
                   <TableCell className="text-right">
                     <Button variant="ghost" size="icon" aria-label={`View workflow for ${job.id}`}
                       render={<Link to={`/workflows/${encodeURIComponent(workflowId)}`} />}>

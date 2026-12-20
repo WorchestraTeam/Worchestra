@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router";
 import { api } from "@/api/client";
 import WorkflowGraph from "@/components/WorkflowGraph";
 import JobLogs from "@/components/JobLogs";
+import JobArtifacts from "@/components/JobArtifacts";
 import RunStatusBadge from "@/components/RunStatusBadge";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { formatRunTime, isActiveRun, toGraphData } from "@/lib/workflow-run";
@@ -16,6 +17,13 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@
 export default function RunDetails() {
   const { runId } = useParams();
   const [selectedJobRunId, setSelectedJobRunId] = useState<string | null>(null);
+  const [selectedPanel, setSelectedPanel] = useState<"logs" | "artifacts">("logs");
+
+  function togglePanel(jobRunId: string | null | undefined, panel: "logs" | "artifacts") {
+    if (!jobRunId) return;
+    setSelectedJobRunId(selectedJobRunId === jobRunId && selectedPanel === panel ? null : jobRunId);
+    setSelectedPanel(panel);
+  }
   const query = api.useQuery("get", "/v1/workflow-runs/{runId}", {
     params: { path: { runId: runId ?? "" } },
   }, {
@@ -83,7 +91,7 @@ export default function RunDetails() {
               <Table>
                 <TableHeader><TableRow>
                   <TableHead>Job</TableHead><TableHead>Status</TableHead><TableHead>Started</TableHead>
-                  <TableHead>Finished</TableHead><TableHead>Reason</TableHead><TableHead>Logs</TableHead>
+                  <TableHead>Finished</TableHead><TableHead>Reason</TableHead><TableHead>Logs</TableHead><TableHead>Artifacts</TableHead>
                 </TableRow></TableHeader>
                 <TableBody>{run.jobStates.map(job => (
                   <TableRow key={job.jobId}>
@@ -94,15 +102,26 @@ export default function RunDetails() {
                     <TableCell className="max-w-sm whitespace-normal break-words">{job.reason || "—"}</TableCell>
                     <TableCell>
                       <Button size="sm" variant="outline" disabled={!job.runId}
-                        onClick={() => setSelectedJobRunId(current => current === job.runId ? null : job.runId ?? null)}>
-                        {selectedJobRunId && selectedJobRunId === job.runId ? "Hide logs" : "View logs"}
+                        onClick={() => togglePanel(job.runId, "logs")}>
+                        {selectedJobRunId && selectedJobRunId === job.runId && selectedPanel === "logs" ? "Hide logs" : "View logs"}
+                      </Button>
+                    </TableCell>
+                    <TableCell>
+                      <Button size="sm" variant="outline" disabled={!job.runId}
+                        onClick={() => togglePanel(job.runId, "artifacts")}>
+                        {selectedJobRunId && selectedJobRunId === job.runId && selectedPanel === "artifacts"
+                          ? "Hide artifacts" : "View artifacts"}
                       </Button>
                     </TableCell>
                   </TableRow>
                 ))}</TableBody>
               </Table>
-              {selectedJob?.runId && <JobLogs key={selectedJob.runId}
+              {selectedJob?.runId && selectedPanel === "logs" && <JobLogs key={selectedJob.runId}
                 jobId={selectedJob.jobId} runId={selectedJob.runId}
+                onClose={() => setSelectedJobRunId(null)} />}
+              {selectedJob?.runId && selectedPanel === "artifacts" && <JobArtifacts key={selectedJob.runId}
+                jobId={selectedJob.jobId} runId={selectedJob.runId}
+                active={selectedJob.state === "pending" || selectedJob.state === "running"}
                 onClose={() => setSelectedJobRunId(null)} />}
             </CardContent>
           </Card>
