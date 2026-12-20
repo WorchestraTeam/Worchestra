@@ -726,6 +726,7 @@ paths:
         orchestrator loads the validated DAG, creates a run, marks reachable
         jobs pending and executes them in dependency order. Jobs depending on
         a failed job are skipped; independent branches continue.
+        The current API supports starting the whole workflow.
       requestBody:
         required: false
         content:
@@ -745,6 +746,12 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+        '503':
+          description: The workflow executor is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     get:
       tags: [workflow-runs]
       operationId: listWorkflowRuns
@@ -834,15 +841,15 @@ paths:
 
   /job-runs/{runId}:
     parameters:
-      - $ref: '#/components/parameters/runIdParam'
+      - $ref: '#/components/parameters/jobRunIdParam'
     get:
       tags: [job-runs]
       operationId: getJobRun
-      summary: View the result of a job run
-      description: Corresponds to JobRunBoundary.showResult(run) / showRequestError(reason).
+      summary: Get the current status and result of a job run
+      description: Poll this endpoint using the run identifier returned by runJob.
       responses:
         '200':
-          description: Job run with its terminal state, result or failure.
+          description: Current run state, including the outcome when available.
           content:
             application/json:
               schema:
@@ -852,15 +859,15 @@ paths:
 
   /job-runs/{runId}/log:
     parameters:
-      - $ref: '#/components/parameters/runIdParam'
+      - $ref: '#/components/parameters/jobRunIdParam'
     get:
       tags: [logs]
       operationId: getJobLog
       summary: Read captured log entries of a job run
       description: |
         Entries are read by byte offset while the run is active and are fully
-        reconciled when log collection finishes. Pending or skipped jobs can
-        have an empty log.
+        reconciled when log collection finishes. A pending run can have an
+        empty log.
       parameters:
         - name: offset
           in: query
@@ -889,7 +896,7 @@ paths:
 
   /job-runs/{runId}/artifacts:
     parameters:
-      - $ref: '#/components/parameters/runIdParam'
+      - $ref: '#/components/parameters/jobRunIdParam'
     get:
       tags: [artifacts]
       operationId: listJobRunArtifacts
@@ -1033,6 +1040,14 @@ components:
       description: Identifier of a workflow run or a standalone job run.
       schema:
         type: string
+    jobRunIdParam:
+      name: runId
+      in: path
+      required: true
+      description: Identifier of a single job execution attempt.
+      schema:
+        type: string
+        format: uuid
     artifactIdParam:
       name: artifactId
       in: path
@@ -1040,6 +1055,7 @@ components:
       description: Immutable published artifact identifier.
       schema:
         type: string
+        format: uuid
 
   responses:
     NotFound:
@@ -1200,30 +1216,6 @@ components:
           items:
             $ref: '#/components/schemas/OutputParameter'
         createdAt:
-          type: string
-          format: date-time
-
-    JobRevision:
-      type: object
-      required: [id, jobId, revision, scriptRef]
-      description: Immutable definition captured for one run.
-      properties:
-        id:
-          type: string
-        jobId:
-          type: string
-        revision:
-          type: integer
-        scriptRef:
-          type: string
-          description: Exact script revision selected for the run.
-        environmentRef:
-          type: string
-          nullable: true
-        timeoutSeconds:
-          type: integer
-          minimum: 1
-        capturedAt:
           type: string
           format: date-time
 
@@ -1609,10 +1601,13 @@ components:
     JobRun:
       type: object
       required: [id, jobId, state]
-      description: A single attempt to execute one job.
+      description: |
+        A single attempt to execute one job. Success requires successful process
+        completion, validation of required outputs and publication of artifacts.
       properties:
         id:
           type: string
+          format: uuid
         jobId:
           type: string
         workflowRunId:
@@ -1622,32 +1617,30 @@ components:
         state:
           type: string
           enum: [pending, running, success, failed]
-        revision:
-          $ref: '#/components/schemas/JobRevision'
-        scriptRevision:
-          $ref: '#/components/schemas/ScriptRevision'
-        workspace:
-          $ref: '#/components/schemas/RunWorkspace'
-        plan:
-          $ref: '#/components/schemas/ExecutionPlan'
-        result:
-          $ref: '#/components/schemas/ExecutionResult'
-        inputs:
-          type: array
-          items:
-            $ref: '#/components/schemas/ResolvedInput'
-        outputs:
-          type: array
-          items:
-            $ref: '#/components/schemas/OutputRegistration'
+        jobRevision:
+          type: integer
+          description: Configuration revision captured for this run.
+        scriptRevisionId:
+          type: string
+          description: Identifier of the exact registered script revision selected for this run.
+        exitCode:
+          type: integer
+          nullable: true
+          description: Process exit code, or null if no exit code was observed.
+        timedOut:
+          type: boolean
+          default: false
+          description: Whether the process exceeded its execution time limit.
         artifacts:
           type: array
           items:
             $ref: '#/components/schemas/Artifact'
-        log:
-          $ref: '#/components/schemas/RunLog'
         failure:
           $ref: '#/components/schemas/RunFailure'
+        createdAt:
+          type: string
+          format: date-time
+          description: Time the run was accepted, before process startup.
         startedAt:
           type: string
           format: date-time
@@ -1691,150 +1684,24 @@ components:
           type: string
           nullable: true
 
-    RunWorkspace:
-      type: object
-      required: [runId, rootPath]
-      description: Unique, non-reusable file workspace for one attempt.
-      properties:
-        runId:
-          type: string
-        rootPath:
-          type: string
-        inputPath:
-          type: string
-        workPath:
-          type: string
-        manifestPath:
-          type: string
-          description: Staged input manifest location.
-        outputManifestPath:
-          type: string
-          description: Output registration manifest location.
-
-    ExecutionPlan:
-      type: object
-      required: [runId, scriptPath, interpreter]
-      description: Prepared launch data; distinct from the execution result.
-      properties:
-        runId:
-          type: string
-        scriptPath:
-          type: string
-          description: Pinned script copied into the workspace.
-        interpreter:
-          type: string
-        arguments:
-          type: array
-          items:
-            type: string
-        workingDirectory:
-          type: string
-        environmentVariables:
-          type: object
-          additionalProperties:
-            type: string
-          description: Per-process values and manifest locations.
-        inputManifestPath:
-          type: string
-        outputManifestPath:
-          type: string
-        timeoutSeconds:
-          type: integer
-          minimum: 1
-
-    ExecutionResult:
-      type: object
-      required: [runId]
-      description: Observed process outcome; exit code zero alone does not make a run successful.
-      properties:
-        runId:
-          type: string
-        exitCode:
-          type: integer
-          nullable: true
-        timedOut:
-          type: boolean
-          default: false
-        processError:
-          type: string
-          nullable: true
-          description: Launch or observation error.
-        streamsDrained:
-          type: boolean
-          default: false
-        finishedAt:
-          type: string
-          format: date-time
-          nullable: true
-
-    ResolvedInput:
-      type: object
-      required: [name, kind]
-      description: Actual staged input snapshot for one run.
-      properties:
-        name:
-          type: string
-        sourceRef:
-          type: string
-          nullable: true
-        kind:
-          type: string
-          enum: [json, file]
-        value:
-          type: string
-          nullable: true
-          description: JSON-encoded value for json inputs; absent for file inputs.
-        artifactRef:
-          type: string
-          nullable: true
-        localPath:
-          type: string
-          nullable: true
-          description: Staged file location for file inputs.
-        sourceRunId:
-          type: string
-          nullable: true
-          description: Producing run provenance for artifact inputs.
-        checksum:
-          type: string
-          nullable: true
-
-    OutputRegistration:
-      type: object
-      required: [name, source]
-      description: SDK declaration of an output value or file source, before publication.
-      properties:
-        name:
-          type: string
-        source:
-          type: string
-          description: JSON-encoded registered value or a relative file path.
-        registeredAt:
-          type: string
-          format: date-time
-
     Artifact:
       type: object
       required: [id, producerRunId, outputName, kind]
-      description: Immutable published output of a job run.
+      description: |
+        Metadata for a published job output. Use GET /artifacts/{artifactId}/content
+        to retrieve the JSON value or file.
       properties:
         id:
           type: string
+          format: uuid
         producerRunId:
           type: string
+          format: uuid
         outputName:
           type: string
         kind:
           type: string
           enum: [value, file]
-        value:
-          type: string
-          nullable: true
-          description: JSON-encoded content of a value artifact.
-        storageRef:
-          type: string
-          nullable: true
-          description: Published location of a file artifact; never a scratch workspace path.
         checksum:
           type: string
         available:
@@ -1844,29 +1711,6 @@ components:
         createdAt:
           type: string
           format: date-time
-
-    RunLog:
-      type: object
-      required: [runId, complete]
-      description: Log metadata including the byte cursor and collection outcome.
-      properties:
-        runId:
-          type: string
-        storagePath:
-          type: string
-        readOffset:
-          type: integer
-          minimum: 0
-        sizeBytes:
-          type: integer
-          minimum: 0
-        complete:
-          type: boolean
-          default: false
-          description: True only after the final read was drained without error.
-        collectionError:
-          type: string
-          nullable: true
 
     LogEntry:
       type: object
@@ -1890,6 +1734,7 @@ components:
       properties:
         runId:
           type: string
+          format: uuid
         entries:
           type: array
           items:
@@ -1899,6 +1744,7 @@ components:
           minimum: 0
         complete:
           type: boolean
+          description: True when log collection finished and all streams were drained without error.
         collectionError:
           type: string
           nullable: true
