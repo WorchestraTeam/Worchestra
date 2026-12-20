@@ -3,7 +3,9 @@ from datetime import datetime, timezone
 
 from pydantic import MISSING
 
-from src.common.generated.models import InputParameterSourceKind, WorkflowDefinition
+from src.common.generated.models import (
+    DAGDependency, DAGError, DAGNode, DependencyGraph, InputParameterSourceKind, WorkflowDefinition,
+)
 from src.job.job import job_output_ref
 from src.workflow.dag import DAGException
 from src.workflow.dag_builder import DAGBuilder
@@ -11,7 +13,6 @@ from src.workflow.parse_exception import ParseException
 
 from .database import database
 from .errors import ApiError
-from .schemas import DAGDependency, DAGError, DAGNode, DependencyGraph
 
 
 def _validate_definition(definition: WorkflowDefinition) -> None:
@@ -33,6 +34,7 @@ def build_dependency_graph(row: dict, definition: WorkflowDefinition) -> Depende
     graph = DependencyGraph(
         workflowId=row["id"], workflowRevision=row["revision"],
         builtAt=datetime.now(timezone.utc), valid=False,
+        nodes=[], edges=[], errors=[],
     )
     try:
         _validate_definition(definition)
@@ -73,7 +75,7 @@ def save_dependency_graph(graph: DependencyGraph) -> None:
     with database() as connection:
         updated = connection.execute(
             "UPDATE workflows SET dag_status = ? WHERE id = ? AND revision = ?",
-            ("valid" if graph.valid else "invalid", graph.workflowId, graph.workflowRevision),
+            ("valid" if graph.valid else "invalid", graph.workflow_id, graph.workflow_revision),
         )
         if updated.rowcount == 0:
             raise ApiError(409, "WORKFLOW_REVISION_CHANGED", "Конфигурация изменилась во время построения DAG")
@@ -82,7 +84,7 @@ def save_dependency_graph(graph: DependencyGraph) -> None:
             INSERT INTO workflow_dags (workflow_id, revision, graph) VALUES (?, ?, ?)
             ON CONFLICT(workflow_id) DO UPDATE SET revision = excluded.revision, graph = excluded.graph
             """,
-            (graph.workflowId, graph.workflowRevision, graph.model_dump_json(exclude_none=True)),
+            (graph.workflow_id, graph.workflow_revision, graph.model_dump_json(by_alias=True, exclude_none=True)),
         )
 
 
@@ -102,6 +104,5 @@ def get_dependency_graph(workflow_id: str) -> DependencyGraph:
 
 
 def decode_dependency_graph(payload: str) -> DependencyGraph:
-    graph = json.loads(payload)
-    graph["builtAt"] = datetime.fromisoformat(graph["builtAt"])
+    graph = {"nodes": [], "edges": [], "errors": [], **json.loads(payload)}
     return DependencyGraph.model_validate(graph)

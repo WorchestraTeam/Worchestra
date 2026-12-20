@@ -22,7 +22,7 @@ def execute_workflow(runner: JobRunner, execution: "WorkflowExecution", report: 
     jobs = {} if definition.jobs is MISSING else {job.id: job for job in definition.jobs}
     predecessors = defaultdict(list)
     for edge in execution.graph.edges:
-        predecessors[edge.consumerId].append(edge.producerId)
+        predecessors[edge.consumer_id].append(edge.producer_id)
 
     options = execution.options
     deadline = monotonic() + options.timeoutSeconds if options.timeoutSeconds is not None else None
@@ -33,7 +33,7 @@ def execute_workflow(runner: JobRunner, execution: "WorkflowExecution", report: 
     blocked = set()
 
     for node in execution.graph.nodes:
-        job_id = node.jobId
+        job_id = node.job_id
         blocked_by = next((parent for parent in predecessors[job_id] if parent in blocked), None)
         if blocked_by is not None:
             report(job_id, "skipped", reason=f"Джоба {blocked_by} не завершилась успешно")

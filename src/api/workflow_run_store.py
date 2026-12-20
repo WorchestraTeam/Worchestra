@@ -4,10 +4,12 @@ from datetime import datetime, timezone
 from sqlite3 import Connection, Row
 from uuid import uuid4
 
+from src.common.generated.models import DependencyGraph
+
 from .database import database
 from .errors import ApiError
 from .schemas import (
-    DependencyGraph, RunContext, RunFailure, WorkflowJobState, WorkflowJobStatus,
+    RunContext, RunFailure, WorkflowJobState, WorkflowJobStatus,
     WorkflowRun, WorkflowRunRequest,
 )
 from .workflow_dag import decode_dependency_graph
@@ -60,7 +62,7 @@ def create_run(workflow_id: str, options: WorkflowRunRequest) -> tuple[WorkflowR
         )
         connection.executemany(
             "INSERT INTO workflow_run_jobs (workflow_run_id, job_id, state) VALUES (?, ?, 'pending')",
-            [(run_id, node.jobId) for node in graph.nodes],
+            [(run_id, node.job_id) for node in graph.nodes],
         )
         run = _to_run(connection, _get_row(connection, run_id))
     return run, WorkflowExecution(run_id, workflow_id, row["revision"], row["yaml_text"], graph, options)

@@ -11,6 +11,8 @@ from pydantic import (
 )
 from pydantic_core import CoreSchema
 
+from src.common.generated.models import DependencyGraph
+
 
 class ApiModel(BaseModel):
     model_config = ConfigDict(strict=True, extra="allow")
@@ -74,31 +76,6 @@ class Script(ApiModel):
     entryPoint: str | None = None
     storageRef: str | None = None
     revisions: list[ScriptRevision] | None = None
-
-
-class DAGNode(ApiModel):
-    jobId: str
-
-
-class DAGDependency(ApiModel):
-    producerId: str
-    consumerId: str
-    outputName: str
-
-
-class DAGError(ApiModel):
-    kind: Literal["missingProducer", "ambiguousProducer", "invalidReference", "cycle"]
-    reason: str
-
-
-class DependencyGraph(ApiModel):
-    workflowId: str
-    workflowRevision: int
-    builtAt: datetime
-    valid: bool
-    nodes: list[DAGNode] = Field(default_factory=list)
-    edges: list[DAGDependency] = Field(default_factory=list)
-    errors: list[DAGError] = Field(default_factory=list)
 
 
 WorkflowJobStatus = Literal["pending", "running", "success", "failed", "skipped"]
