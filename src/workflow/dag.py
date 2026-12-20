@@ -1,6 +1,5 @@
 from dataclasses import dataclass
-from src.job.job import Job
-from src.common.input import InputSrc
+from src.job.job import Job, job_output_ref
 from typing import Set, Dict, List
 
 @dataclass()
@@ -15,10 +14,11 @@ class DAG:
         for job_id in self.ordered:
             for next_job_id in self.links[job_id]:
                 for inp in self.jobs[next_job_id].inputs:
-                    if not isinstance(inp.src, InputSrc.JobOutput) or inp.src.job_id != job_id:
+                    ref = job_output_ref(inp)
+                    if ref is None or ref[0] != job_id:
                         continue
-                    
-                    result += f"{job_id} [{inp.src.output}]-->[{inp.id}] {next_job_id}\n"
+
+                    result += f"{job_id} [{ref[1]}]-->[{inp.name}] {next_job_id}\n"
 
         result += f"\n{' -> '.join(self.ordered)}\n"
         return result

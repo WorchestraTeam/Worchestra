@@ -1,9 +1,10 @@
 from src.workflow.dag import DAG, DAGException
 from src.workflow.workflow import Workflow
-from src.common.input import InputSrc
+from src.job.job import job_output_ref
 from src.common.generated.models import ArtifactType
 from typing import Dict, Set, Tuple
 import networkx as nx
+from pydantic import MISSING
 
 
 class DAGBuilder(DAG):
@@ -21,28 +22,31 @@ class DAGBuilder(DAG):
         self.links: Dict[str, Set[str]] = {}
 
         # wants[job output] = Set[job ids, that require this output with required type]
-        wants: Dict[InputSrc.JobOutput, Set[Tuple[str, ArtifactType, str]]] = {}
+        wants: Dict[Tuple[str, str], Set[Tuple[str, ArtifactType, str]]] = {}
 
         for job in self.workflow.jobs:
             for inp in job.inputs:
-                if not isinstance(inp.src, InputSrc.JobOutput):
+                ref = job_output_ref(inp)
+                if ref is None:
                     continue
 
-                wants[inp.src] = wants.get(inp.src, set())
-                wants[inp.src].add((job.id, inp.type_, inp.id))
+                inp_type = ArtifactType.file if inp.type is MISSING else inp.type
+                wants[ref] = wants.get(ref, set())
+                wants[ref].add((job.id, inp_type, inp.name))
 
-        found: Set[InputSrc.JobOutput] = set()
+        found: Set[Tuple[str, str]] = set()
         for job in self.workflow.jobs:
             self.links[job.id] = set()
 
             for out in job.outputs:
-                src = InputSrc.JobOutput(f"{job.id}.{out.id}")
+                src = (job.id, out.name)
                 found.add(src)
+                out_type = ArtifactType.file if out.type is MISSING else out.type
 
                 for want_job_id, inp_type, inp_id in wants.get(src, set()):
-                    if inp_type != out.type_:
+                    if inp_type != out_type:
                         raise DAGException(f"Type mismatch at {want_job_id}.inputs.{inp_id}.type "
-                                           f"and {job.id}.outputs.{out.id}.type: {inp_type} vs {out.type_}")
+                                           f"and {job.id}.outputs.{out.name}.type: {inp_type} vs {out_type}")
 
                     self.links[job.id].add(want_job_id)
 
@@ -51,11 +55,11 @@ class DAGBuilder(DAG):
         for art in missed:
             for job in self.workflow.jobs:
                 for inp in job.inputs:
-                    if inp.src != art:
+                    if job_output_ref(inp) != art:
                         continue
 
                     if inp.required:
-                        raise DAGException(f"Could not find artifact: {art}")
+                        raise DAGException(f"Could not find artifact: {art[0]}.{art[1]}")
 
         graph = nx.DiGraph(self.links)
         if not nx.is_directed_acyclic_graph(graph):

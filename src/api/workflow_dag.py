@@ -1,9 +1,8 @@
 import json
 from datetime import datetime, timezone
 
-from src.common.generated.models import ArtifactType
-from src.common.input import InputSrc
-from src.job.job import Job
+from src.common.generated.models import InputParameter, InputParameterSourceKind, OutputParameter
+from src.job.job import Job, job_output_ref
 from src.workflow.dag import DAGException
 from src.workflow.dag_builder import DAGBuilder
 from src.workflow.parse_exception import ParseException
@@ -11,23 +10,7 @@ from src.workflow.workflow import Workflow as EngineWorkflow
 
 from .database import database
 from .errors import ApiError
-from .schemas import DAGDependency, DAGError, DAGNode, DependencyGraph, InputParameter, WorkflowDefinition
-
-
-def _engine_input(port: InputParameter) -> dict:
-    spec = {"type": port.type or ArtifactType.file, "required": port.required}
-    if port.sourceKind == "jobOutput":
-        reference = (port.sourceRef or "").replace("/", ".", 1)
-        if len(reference.split(".")) != 2 or not all(reference.split(".")):
-            raise ValueError(f"Некорректная ссылка на выход для входа {port.name}")
-        spec["job.output"] = reference
-    elif port.sourceKind == "variable":
-        spec["var_name"] = port.sourceRef or ""
-    elif port.sourceKind == "externalFile":
-        spec["path"] = port.sourceRef or ""
-    else:
-        spec["const"] = json.loads(port.sourceValue) if port.sourceValue is not None else None
-    return spec
+from .schemas import DAGDependency, DAGError, DAGNode, DependencyGraph, WorkflowDefinition
 
 
 def _engine_workflow(definition: WorkflowDefinition) -> EngineWorkflow:
@@ -37,14 +20,17 @@ def _engine_workflow(definition: WorkflowDefinition) -> EngineWorkflow:
         if job.id in seen:
             raise ValueError(f"Повторяющийся ID джобы: {job.id}")
         seen.add(job.id)
-        inputs = {port.name: _engine_input(port) for port in job.inputs or []}
-        outputs = {
-            port.name: {"type": port.type or ArtifactType.file, "required": port.required}
-            for port in job.outputs or []
-        }
-        if len(inputs) != len(job.inputs or []) or len(outputs) != len(job.outputs or []):
+        inputs = [InputParameter.model_validate(port.model_dump(exclude_unset=True)) for port in job.inputs or []]
+        outputs = [OutputParameter.model_validate(port.model_dump(exclude_unset=True)) for port in job.outputs or []]
+        if len({p.name for p in inputs}) != len(inputs) or len({p.name for p in outputs}) != len(outputs):
             raise ValueError(f"У джобы {job.id} есть повторяющиеся имена входов или выходов")
-        jobs.append(Job.from_spec(job.id, {"src": job.scriptName, "inputs": inputs, "outputs": outputs}))
+        for port in inputs:
+            if port.source_kind == InputParameterSourceKind.literal and isinstance(port.source_value, str):
+                json.loads(port.source_value)
+        engine_job = Job.from_spec(job.id, {"src": job.scriptName})
+        engine_job.inputs = inputs
+        engine_job.outputs = outputs
+        jobs.append(engine_job)
     return EngineWorkflow(definition.name or "", "", [], [], jobs)
 
 
@@ -73,11 +59,11 @@ def build_dependency_graph(row: dict, definition: WorkflowDefinition) -> Depende
 
     dag = builder.get()
     edges = {
-        (port.src.job_id, job.id, port.src.output)
+        (ref[0], job.id, ref[1])
         for job in dag.jobs.values()
         for port in job.inputs
-        if isinstance(port.src, InputSrc.JobOutput) and job.id in dag.links.get(port.src.job_id, ())
-        and any(output.id == port.src.output for output in dag.jobs[port.src.job_id].outputs)
+        if (ref := job_output_ref(port)) is not None and job.id in dag.links.get(ref[0], ())
+        and any(output.name == ref[1] for output in dag.jobs[ref[0]].outputs)
     }
     graph.valid = True
     graph.nodes = [DAGNode(jobId=job_id) for job_id in dag.ordered]
