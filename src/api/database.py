@@ -87,3 +87,14 @@ def initialize_database():
             )
             """
         )
+
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS workflow_dags (
+                workflow_id TEXT PRIMARY KEY,
+                revision INTEGER NOT NULL,
+                graph TEXT NOT NULL,
+                FOREIGN KEY (workflow_id, revision) REFERENCES workflow_revisions(workflow_id, revision)
+            )
+            """
+        )
