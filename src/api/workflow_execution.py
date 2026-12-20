@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from pydantic import MISSING, ValidationError
 
 from src.common.generated.models import ArtifactBinding, Job, JobDefinition, JobRun, JobRunState, RunContext
+from src.common.generated.models import WorkflowJobStateState as WorkflowJobStatus
 from src.job.job_runner import JobRunner
 from src.run.run_preparation import DEFAULT_JOB_TIMEOUT_SECONDS
 
@@ -25,10 +26,10 @@ def execute_workflow(runner: JobRunner, execution: "WorkflowExecution", report: 
         predecessors[edge.consumer_id].append(edge.producer_id)
 
     options = execution.options
-    deadline = monotonic() + options.timeoutSeconds if options.timeoutSeconds is not None else None
-    bindings = {
-        (binding.jobId, binding.outputName): ArtifactBinding.model_validate(binding.model_dump(exclude_unset=True))
-        for binding in options.artifactBindings or []
+    deadline = monotonic() + options.timeout_seconds if options.timeout_seconds is not MISSING else None
+    bindings = {} if options.artifact_bindings is MISSING else {
+        (binding.job_id, binding.output_name): binding
+        for binding in options.artifact_bindings
     }
     blocked = set()
 
@@ -36,36 +37,37 @@ def execute_workflow(runner: JobRunner, execution: "WorkflowExecution", report: 
         job_id = node.job_id
         blocked_by = next((parent for parent in predecessors[job_id] if parent in blocked), None)
         if blocked_by is not None:
-            report(job_id, "skipped", reason=f"Джоба {blocked_by} не завершилась успешно")
+            report(job_id, WorkflowJobStatus.skipped, reason=f"Джоба {blocked_by} не завершилась успешно")
             blocked.add(job_id)
             continue
 
         remaining = ceil(deadline - monotonic()) if deadline is not None else None
         if remaining is not None and remaining <= 0:
-            report(job_id, "failed", reason="Истекло время выполнения workflow")
+            report(job_id, WorkflowJobStatus.failed, reason="Истекло время выполнения workflow")
             return
 
         context = RunContext(
             id=execution.run_id, workflow_run_id=execution.run_id,
-            variables=options.variables or {}, upstream_artifacts=list(bindings.values()),
+            variables={} if options.variables is MISSING else options.variables,
+            upstream_artifacts=list(bindings.values()),
         )
         try:
             job = _runner_job(jobs[job_id], execution.workflow_revision, remaining)
             result = _wait_for_job(runner, job, context, report)
         except (ApiError, ValidationError) as error:
             reason = error.response.message if isinstance(error, ApiError) else str(error)
-            report(job_id, "failed", reason=reason)
+            report(job_id, WorkflowJobStatus.failed, reason=reason)
             blocked.add(job_id)
             continue
 
         run_id = str(result.id)
         if result.state == JobRunState.failed:
             reason = getattr(result.failure, "message", "Ошибка выполнения джобы")
-            report(job_id, "failed", job_run_id=run_id, reason=reason)
+            report(job_id, WorkflowJobStatus.failed, job_run_id=run_id, reason=reason)
             blocked.add(job_id)
             continue
 
-        report(job_id, "success", job_run_id=run_id)
+        report(job_id, WorkflowJobStatus.success, job_run_id=run_id)
         for artifact in result.artifacts:
             bindings[job_id, artifact.output_name] = ArtifactBinding(
                 job_id=job_id, output_name=artifact.output_name, artifact_id=str(artifact.id), run_id=run_id,
@@ -91,6 +93,6 @@ def _wait_for_job(runner: JobRunner, job: Job, context: RunContext, report: "Job
         if result.state in (JobRunState.success, JobRunState.failed):
             return result
         if result.state == JobRunState.running and not reported_running:
-            report(job.id, "running", job_run_id=str(run_id))
+            report(job.id, WorkflowJobStatus.running, job_run_id=str(run_id))
             reported_running = True
         sleep(0.05)

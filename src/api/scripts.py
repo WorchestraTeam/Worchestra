@@ -3,8 +3,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, File, Form, UploadFile
 
+from src.common.generated.models import ErrorDetail, ErrorResponse, Script, ScriptRevision
+
 from .errors import ApiError
-from .schemas import ErrorDetail, ErrorResponse, Script, ScriptRevision
 from .script_store import ScriptStore
 
 

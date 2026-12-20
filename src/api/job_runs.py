@@ -9,13 +9,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, FastAPI, Query, Request
 from pydantic import MISSING, ValidationError
 
-from src.common.generated.models import Job, JobRun, JobRunRequest, LogPage, ScriptRevision
+from src.common.generated.models import ErrorResponse, Job, JobRun, JobRunRequest, LogPage, ScriptRevision
 from src.job.job_run_store import JobRunStore
 from src.job.job_runner import JobRunner
 
 from . import database
 from .errors import ApiError, validation_details
-from .schemas import ErrorResponse
 from .scripts import store as scripts
 from .workflow_execution import execute_workflow
 from .workflows import controller as workflows
@@ -70,7 +69,7 @@ def resolve_script(name: str) -> ScriptRevision:
     revisions = scripts.list_revisions(name)
     if len(revisions) != 1:
         raise ApiError(409, "SCRIPT_REVISION_AMBIGUOUS", "Не удалось однозначно определить ревизию скрипта")
-    return ScriptRevision.model_validate(revisions[0].model_dump(exclude_none=True))
+    return revisions[0]
 
 
 def get_job(job_id: str) -> Job:

@@ -5,6 +5,7 @@ import yaml
 from pydantic import MISSING, ValidationError
 
 from src.common.generated.models import (
+    ErrorDetail,
     Workflow,
     WorkflowConfigurationRequest,
     WorkflowDefinition,
@@ -12,7 +13,6 @@ from src.common.generated.models import (
 )
 
 from .errors import ApiError, validation_details
-from .schemas import ErrorDetail
 from .workflow_format import normalize_workflow_document
 from .workflow_store import WorkflowDefinitionStore
 

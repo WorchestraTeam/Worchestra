@@ -3,9 +3,10 @@ from pathlib import Path
 from sqlite3 import Connection
 from uuid import uuid4
 
+from src.common.generated.models import Script, ScriptRevision
+
 from . import database
 from .errors import ApiError
-from .schemas import Script, ScriptRevision
 
 
 class ScriptStore:
@@ -36,7 +37,7 @@ class ScriptStore:
                     INSERT INTO script_revisions (id, script_id, revision, storage_ref, checksum, entry_point)
                     VALUES (?, ?, ?, ?, ?, ?)
                     """,
-                    (revision.id, script_id, revision.revision, revision.storageRef,
+                    (revision.id, script_id, revision.revision, revision.storage_ref,
                      revision.checksum, entry_point),
                 )
                 path.parent.mkdir(parents=True, exist_ok=False)
@@ -95,7 +96,7 @@ class ScriptStore:
         latest = revisions[0]
         return Script(
             name=name, latestRevision=latest.revision, revisions=revisions,
-            **latest.model_dump(include={"scriptId", "storageRef", "entryPoint"}, exclude_none=True),
+            **latest.model_dump(include={"script_id", "storage_ref", "entry_point"}, exclude_none=True),
         )
 
     @staticmethod

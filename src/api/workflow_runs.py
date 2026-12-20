@@ -3,9 +3,12 @@ from functools import partial
 from typing import Annotated, Protocol
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
+from pydantic import MISSING, BeforeValidator
+
+from src.common.generated.models import ErrorResponse, WorkflowJobState, WorkflowRun, WorkflowRunRequest
+from src.common.generated.models import WorkflowJobStateState as WorkflowJobStatus
 
 from .errors import ApiError
-from .schemas import ErrorResponse, WorkflowJobState, WorkflowJobStatus, WorkflowRun, WorkflowRunRequest
 from .workflow_run_store import (
     WorkflowExecution,
     create_run,
@@ -63,12 +66,14 @@ def start_workflow_run(
     workflowId: str,
     background_tasks: BackgroundTasks,
     executor: Annotated[WorkflowExecutor | None, Depends(get_workflow_executor)],
-    options: WorkflowRunRequest | None = None,
+    options: Annotated[
+        WorkflowRunRequest, BeforeValidator(partial(WorkflowRunRequest.model_validate, strict=True))
+    ] | None = None,
 ) -> WorkflowRun:
     if executor is None:
         raise ApiError(503, "WORKFLOW_EXECUTOR_UNAVAILABLE", "Исполнитель workflow ещё не подключён")
     options = options or WorkflowRunRequest()
-    if options.startJob is not None or options.finishJobs:
+    if options.start_job is not MISSING or (options.finish_jobs is not MISSING and options.finish_jobs):
         raise ApiError(422, "WORKFLOW_PARTIAL_RUN_UNSUPPORTED", "Сейчас доступен запуск всего workflow")
     run, execution = create_run(workflowId, options)
     background_tasks.add_task(execute_run, execution, executor)
@@ -96,4 +101,5 @@ def get_workflow_run(runId: str) -> WorkflowRun:
     response_model_exclude_none=True, responses=not_found,
 )
 def list_workflow_run_jobs(runId: str) -> list[WorkflowJobState]:
-    return get_run(runId).jobStates
+    job_states = get_run(runId).job_states
+    return [] if job_states is MISSING else job_states

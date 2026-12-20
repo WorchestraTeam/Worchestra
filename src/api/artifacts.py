@@ -4,11 +4,10 @@ from uuid import UUID
 from fastapi import APIRouter
 from fastapi.responses import FileResponse, JSONResponse
 
-from src.common.generated.models import Artifact
+from src.common.generated.models import Artifact, ErrorResponse
 
 from .errors import ApiError
 from .job_runs import Runner
-from .schemas import ErrorResponse
 
 router = APIRouter(
     tags=["artifacts"], responses={404: {"model": ErrorResponse}, 422: {"model": ErrorResponse}},

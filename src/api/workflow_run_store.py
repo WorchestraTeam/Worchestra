@@ -4,14 +4,15 @@ from datetime import datetime, timezone
 from sqlite3 import Connection, Row
 from uuid import uuid4
 
-from src.common.generated.models import DependencyGraph
+from pydantic import MISSING
+
+from src.common.generated.models import (
+    DependencyGraph, RunContext, RunFailure, WorkflowJobState, WorkflowRun, WorkflowRunRequest,
+)
+from src.common.generated.models import WorkflowJobStateState as WorkflowJobStatus
 
 from .database import database
 from .errors import ApiError
-from .schemas import (
-    RunContext, RunFailure, WorkflowJobState, WorkflowJobStatus,
-    WorkflowRun, WorkflowRunRequest,
-)
 from .workflow_dag import decode_dependency_graph
 
 
@@ -58,7 +59,7 @@ def create_run(workflow_id: str, options: WorkflowRunRequest) -> tuple[WorkflowR
             INSERT INTO workflow_runs (id, workflow_id, workflow_revision, graph, options, state)
             VALUES (?, ?, ?, ?, ?, 'pending')
             """,
-            (run_id, workflow_id, row["revision"], row["graph"], options.model_dump_json(exclude_unset=True)),
+            (run_id, workflow_id, row["revision"], row["graph"], options.model_dump_json(by_alias=True, exclude_unset=True)),
         )
         connection.executemany(
             "INSERT INTO workflow_run_jobs (workflow_run_id, job_id, state) VALUES (?, ?, 'pending')",
@@ -94,8 +95,9 @@ def _to_run(connection: Connection, row: Row) -> WorkflowRun:
         id=row["id"], workflowId=row["workflow_id"], workflowRevision=row["workflow_revision"],
         state=row["state"], dag=decode_dependency_graph(row["graph"]), jobStates=job_states,
         context=RunContext(
-            id=row["id"], workflowRunId=row["id"], variables=options.variables or {},
-            upstreamArtifacts=options.artifactBindings or [],
+            id=row["id"], workflowRunId=row["id"],
+            variables={} if options.variables is MISSING else options.variables,
+            upstreamArtifacts=[] if options.artifact_bindings is MISSING else options.artifact_bindings,
         ),
         startedAt=_datetime(row["started_at"]), finishedAt=_datetime(row["finished_at"]),
         **({"failure": failure} if failure is not None else {}),
