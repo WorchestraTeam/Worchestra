@@ -1,10 +1,11 @@
 import json
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import ValidationError
 
 from .errors import ApiError, validation_details
-from .schemas import ErrorResponse, Workflow, WorkflowConfigurationRequest
+from .schemas import DependencyGraph, ErrorResponse, Workflow, WorkflowConfigurationRequest, WorkflowDetails
+from .workflow_dag import build_dependency_graph, get_dependency_graph, save_dependency_graph
 from .workflow_service import WorkflowDefinitionController
 from .workflow_store import WorkflowDefinitionStore
 
@@ -70,7 +71,7 @@ def list_workflows():
 
 
 @router.get(
-    "/{workflowId}", operation_id="getWorkflow", response_model=Workflow,
+    "/{workflowId}", operation_id="getWorkflow", response_model=WorkflowDetails,
     response_model_exclude_unset=True,
     responses={404: error_responses[404], 422: error_responses[422]},
 )
@@ -85,3 +86,25 @@ def get_workflow(workflowId: str):
 )
 def update_workflow(workflowId: str, request: WorkflowConfigurationRequest):
     return controller.update_definition(workflowId, request)
+
+
+@router.post(
+    "/{workflowId}/dag", operation_id="buildDAG", response_model=DependencyGraph,
+    responses={404: error_responses[404], 409: error_responses[409], 422: {"model": DependencyGraph}},
+)
+def build_dag(workflowId: str, response: Response) -> DependencyGraph:
+    row = controller.store.get(workflowId)
+    definition = controller.parse_definition(row["yaml_text"])
+    graph = build_dependency_graph(row, definition)
+    save_dependency_graph(graph)
+    if not graph.valid:
+        response.status_code = 422
+    return graph
+
+
+@router.get(
+    "/{workflowId}/dag", operation_id="getDAG", response_model=DependencyGraph,
+    responses={404: error_responses[404]},
+)
+def get_dag(workflowId: str) -> DependencyGraph:
+    return get_dependency_graph(workflowId)

@@ -4,7 +4,14 @@ import yaml
 from pydantic import ValidationError
 
 from .errors import ApiError, validation_details
-from .schemas import ErrorDetail, Workflow, WorkflowConfigurationRequest, WorkflowDefinition
+from .schemas import (
+    ErrorDetail,
+    Workflow,
+    WorkflowConfigurationRequest,
+    WorkflowDefinition,
+    WorkflowDetails,
+)
+from .workflow_format import normalize_workflow_document
 from .workflow_store import WorkflowDefinitionStore
 
 
@@ -26,13 +33,19 @@ class WorkflowDefinitionController:
         if not isinstance(configuration, dict):
             raise ApiError(422, "WORKFLOW_INVALID", "Верхний уровень YAML должен быть словарём")
         try:
-            return WorkflowDefinition.model_validate(configuration)
+            normalized = normalize_workflow_document(configuration)
+            return WorkflowDefinition.model_validate(normalized)
         except ValidationError as error:
             raise ApiError(
                 422,
                 "WORKFLOW_INVALID",
                 "Некорректная структура workflow",
                 validation_details(error.errors(), "definition"),
+            ) from error
+        except (ValueError, TypeError) as error:
+            raise ApiError(
+                422, "WORKFLOW_INVALID", "Некорректная структура workflow",
+                [ErrorDetail(field="definition", reason=str(error))],
             ) from error
 
     def save_configuration(self, request: WorkflowConfigurationRequest) -> Workflow:
@@ -48,8 +61,10 @@ class WorkflowDefinitionController:
         name = request.name if request.name is not None else definition.name or ""
         return self._to_workflow(self.store.replace(workflow_id, name, request.yaml), definition)
 
-    def get(self, workflow_id: str) -> Workflow:
-        return self._to_workflow(self.store.get(workflow_id))
+    def get(self, workflow_id: str) -> WorkflowDetails:
+        row = self.store.get(workflow_id)
+        workflow = self._to_workflow(row)
+        return WorkflowDetails(**workflow.model_dump(exclude_unset=True), yaml=row["yaml_text"])
 
     def list(self) -> list[Workflow]:
         return [self._to_workflow(row) for row in self.store.list()]
