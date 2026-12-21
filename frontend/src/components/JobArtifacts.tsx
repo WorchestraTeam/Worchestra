@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Download, RefreshCw, X } from "lucide-react";
 
 import { api } from "@/api/client";
+import CopyId from "@/components/CopyId";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -85,13 +86,9 @@ function ArtifactDetails({ artifactId }: { artifactId: string }) {
       {artifact && <>
         <h4 className="font-medium break-all">{artifact.outputName}</h4>
         <dl className="grid gap-2 text-sm sm:grid-cols-2">
-          <div><dt className="text-muted-foreground">Artifact ID</dt><dd className="break-all font-mono">{artifact.id}</dd></div>
-          <div><dt className="text-muted-foreground">Producer run</dt><dd className="break-all font-mono">{artifact.producerRunId}</dd></div>
+          <div><dt className="text-muted-foreground">Artifact ID</dt><dd><CopyId value={artifact.id} label="artifact ID" /></dd></div>
           <div><dt className="text-muted-foreground">Type</dt><dd>{artifact.kind}</dd></div>
           <div><dt className="text-muted-foreground">Created</dt><dd>{formatRunTime(artifact.createdAt)}</dd></div>
-          {artifact.checksum && <div className="sm:col-span-2">
-            <dt className="text-muted-foreground">Checksum</dt><dd className="break-all font-mono">{artifact.checksum}</dd>
-          </div>}
         </dl>
         {artifact.available === false ? (
           <p className="text-sm text-muted-foreground">Artifact content is no longer available.</p>

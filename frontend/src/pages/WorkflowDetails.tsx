@@ -8,6 +8,7 @@ import { ArrowLeft, LoaderCircle, Pencil, Plus, Play, History, Workflow as Workf
 import { api } from "@/api/client";
 import WorkflowGraph from "@/components/WorkflowGraph";
 import JobForm from "@/components/JobForm";
+import { dagStatusLabel, environmentLabel, workflowLabel } from "@/lib/display";
 import type { Job } from "@/lib/job-yaml";
 import { toGraphData } from "@/lib/workflow-run";
 import { getApiErrorMessage } from "@/lib/api-error";
@@ -186,9 +187,12 @@ function WorkflowContent({ workflow }: { workflow: Workflow }) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-2xl font-semibold">{workflow.name || workflow.id}</h2>
+        <div>
+          <h2 className="text-2xl font-semibold">{workflowLabel(workflow)}</h2>
+          <p className="text-sm text-muted-foreground">Revision: {workflow.revision}</p>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={workflow.dagStatus === "invalid" ? "destructive" : "secondary"}>{workflow.dagStatus ?? "unknown"}</Badge>
+          <Badge variant={workflow.dagStatus === "invalid" ? "destructive" : workflow.dagStatus === "valid" ? "secondary" : "outline"}>{dagStatusLabel(workflow.dagStatus)}</Badge>
           <Button variant="outline" onClick={beginEditing} disabled={editing || Boolean(jobEditor) || update.isPending || buildDag.isPending || startRun.isPending || typeof workflow.yaml !== "string"}>
             <Pencil className="size-4" /> Edit workflow
           </Button>
@@ -207,14 +211,6 @@ function WorkflowContent({ workflow }: { workflow: Workflow }) {
         <AlertDescription className="whitespace-pre-wrap">{getApiErrorMessage(startRun.error)}</AlertDescription>
       </Alert>}
       {saved && <Alert><AlertDescription>Workflow updated successfully.</AlertDescription></Alert>}
-      <Card>
-        <CardHeader><CardTitle>Workflow details</CardTitle></CardHeader>
-        <CardContent className="space-y-2">
-          <p className="text-sm text-muted-foreground">Workflow ID</p>
-          <p className="break-all font-mono text-sm">{workflow.id}</p>
-          <p className="text-sm">Revision: {workflow.revision}</p>
-        </CardContent>
-      </Card>
       {editing ? <Card>
         <CardHeader>
           <CardTitle>Edit workflow</CardTitle>
@@ -246,10 +242,12 @@ function WorkflowContent({ workflow }: { workflow: Workflow }) {
           </form>
         </CardContent>
       </Card> : <Card>
-        <CardHeader><CardTitle>Workflow YAML</CardTitle></CardHeader>
-        <CardContent><pre className="overflow-auto rounded-lg bg-muted p-4 font-mono text-sm">
-          {workflow.yaml ?? "Workflow configuration is unavailable."}
-        </pre></CardContent>
+        <details>
+          <summary className="cursor-pointer px-(--card-spacing) text-base font-medium leading-snug">Workflow YAML</summary>
+          <CardContent className="mt-4"><pre className="overflow-auto rounded-lg bg-muted p-4 font-mono text-sm">
+            {workflow.yaml ?? "Workflow configuration is unavailable."}
+          </pre></CardContent>
+        </details>
       </Card>}
       <Card>
         <CardHeader>
@@ -342,7 +340,7 @@ function WorkflowContent({ workflow }: { workflow: Workflow }) {
                 </Button>
               </div>
               <p className="text-sm">Script: {job.scriptName}</p>
-              <p className="text-sm">Environment: {environments.data?.find(item => item.id === job.environmentRef)?.name ?? job.environmentRef ?? "Default"}</p>
+              <p className="text-sm" title={job.environmentRef}>Environment: {environmentLabel(job.environmentRef, environments.data)}</p>
               {job.timeoutSeconds !== undefined && <p className="text-sm">Timeout: {job.timeoutSeconds} s</p>}
               <p className="text-sm">Inputs: {job.inputs?.map(input => input.name).join(", ") || "—"}</p>
               <p className="text-sm">Outputs: {job.outputs?.map(output => output.name).join(", ") || "—"}</p>

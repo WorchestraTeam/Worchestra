@@ -5,6 +5,7 @@ import { ChevronRight, ListTodo, LoaderCircle, Play, RefreshCw, Search } from "l
 import { api } from "@/api/client";
 import StandaloneJobRun from "@/components/StandaloneJobRun";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { environmentLabel, workflowLabel } from "@/lib/display";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
@@ -24,7 +25,7 @@ export default function Jobs() {
       job,
       index,
       workflowId: workflow.id,
-      workflowName: workflow.name || workflow.id,
+      workflowName: workflowLabel(workflow),
     })),
   );
 
@@ -110,7 +111,7 @@ export default function Jobs() {
                     </Link>
                   </TableCell>
                   <TableCell>{job.scriptName}</TableCell>
-                  <TableCell>{environments.data?.find(item => item.id === job.environmentRef)?.name ?? job.environmentRef ?? "Default"}</TableCell>
+                  <TableCell title={job.environmentRef}>{environmentLabel(job.environmentRef, environments.data)}</TableCell>
                   <TableCell>{job.timeoutSeconds === undefined ? "—" : `${job.timeoutSeconds} s`}</TableCell>
                   <TableCell>
                     {jobs.filter(item => item.job.id === job.id).length > 1 ? (

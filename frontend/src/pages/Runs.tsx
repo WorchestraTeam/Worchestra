@@ -4,7 +4,8 @@ import { Link, useSearchParams } from "react-router";
 import { api } from "@/api/client";
 import RunStatusBadge from "@/components/RunStatusBadge";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { formatRunTime, isActiveRun } from "@/lib/workflow-run";
+import { shortId, workflowLabel } from "@/lib/display";
+import { formatDuration, formatRunTime, isActiveRun } from "@/lib/workflow-run";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
@@ -33,9 +34,9 @@ export default function Runs() {
             onChange={event => setSearchParams({ workflowId: event.target.value })}>
             <option value="">Select workflow</option>
             {workflowId && !workflows.data?.some(workflow => workflow.id === workflowId) &&
-              <option value={workflowId}>{workflowId}</option>}
+              <option value={workflowId}>{workflowLabel({ id: workflowId })}</option>}
             {(workflows.data ?? []).map(workflow =>
-              <option key={workflow.id} value={workflow.id}>{workflow.name || workflow.id}</option>)}
+              <option key={workflow.id} value={workflow.id}>{workflowLabel(workflow)}</option>)}
           </select>
         </div>
         <Button variant="outline" disabled={workflows.isFetching || runs.isFetching}
@@ -74,18 +75,19 @@ export default function Runs() {
         <div className="rounded-lg border bg-card">
           <Table>
             <TableHeader><TableRow>
-              <TableHead>Run ID</TableHead><TableHead>Revision</TableHead><TableHead>Status</TableHead>
-              <TableHead>Started</TableHead><TableHead>Finished</TableHead><TableHead />
+              <TableHead>Run</TableHead><TableHead>Revision</TableHead><TableHead>Status</TableHead>
+              <TableHead>Started</TableHead><TableHead>Finished</TableHead><TableHead>Duration</TableHead><TableHead />
             </TableRow></TableHeader>
             <TableBody>{runs.data.map(run => (
               <TableRow key={run.id}>
                 <TableCell className="font-mono text-xs">
-                  <Link className="text-primary hover:underline" to={`/runs/${encodeURIComponent(run.id)}`}>{run.id}</Link>
+                  <Link className="text-primary hover:underline" to={`/runs/${encodeURIComponent(run.id)}`} title={run.id}>{shortId(run.id)}</Link>
                 </TableCell>
                 <TableCell>{run.workflowRevision}</TableCell>
                 <TableCell><RunStatusBadge state={run.state} /></TableCell>
                 <TableCell>{formatRunTime(run.startedAt)}</TableCell>
                 <TableCell>{formatRunTime(run.finishedAt)}</TableCell>
+                <TableCell className="tabular-nums">{formatDuration(run.startedAt, run.finishedAt)}</TableCell>
                 <TableCell className="text-right">
                   <Button variant="ghost" size="icon" aria-label="View run" render={<Link to={`/runs/${encodeURIComponent(run.id)}`} />}>
                     <ChevronRight className="size-4" />

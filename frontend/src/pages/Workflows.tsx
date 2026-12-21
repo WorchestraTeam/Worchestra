@@ -12,6 +12,7 @@ import {
 import { Link } from "react-router";
 
 import { api } from "@/api/client";
+import { dagStatusLabel, workflowLabel } from "@/lib/display";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -53,7 +54,7 @@ export default function Workflows() {
 
   const filteredWorkflows = (workflows ?? []).filter(
     (workflow) =>
-      (workflow.name ?? "")
+      workflowLabel(workflow)
         .toLowerCase()
         .includes(search.trim().toLowerCase())
   );
@@ -149,7 +150,8 @@ export default function Workflows() {
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
-                <TableHead>ID</TableHead>
+                <TableHead>Jobs</TableHead>
+                <TableHead>Revision</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead />
               </TableRow>
@@ -163,17 +165,16 @@ export default function Workflows() {
                       to={`/workflows/${workflow.id}`}
                       className="text-primary hover:underline"
                     >
-                      {workflow.name || workflow.id}
+                      {workflowLabel(workflow)}
                     </Link>
                   </TableCell>
 
-                  <TableCell className="font-mono text-xs text-muted-foreground">
-                    {workflow.id}
-                  </TableCell>
+                  <TableCell>{workflow.definition?.jobs?.length ?? "—"}</TableCell>
+                  <TableCell>{workflow.revision}</TableCell>
 
                   <TableCell>
-                    <Badge variant="secondary">
-                      {workflow.dagStatus ?? "unknown"}
+                    <Badge variant={workflow.dagStatus === "invalid" ? "destructive" : workflow.dagStatus === "valid" ? "secondary" : "outline"}>
+                      {dagStatusLabel(workflow.dagStatus)}
                     </Badge>
                   </TableCell>
 
@@ -181,7 +182,7 @@ export default function Workflows() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      aria-label={`View ${workflow.name || workflow.id}`}
+                      aria-label={`View ${workflowLabel(workflow)}`}
                       render={
                         <Link to={`/workflows/${workflow.id}`} />
                       }

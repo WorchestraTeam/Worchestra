@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { LoaderCircle, Plus, Trash2 } from "lucide-react";
 
 import { api } from "@/api/client";
+import { environmentLabel, shortId } from "@/lib/display";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -108,10 +109,12 @@ export default function JobForm({ yaml, job, jobs, busy, error, onSave, onCancel
               {!environmentOptions.some(item => item.id === "default") &&
                 <option value="default">Default</option>}
               {!hasSelectedEnvironment && draft.environmentRef !== "default" &&
-                <option value={draft.environmentRef}>{draft.environmentRef || "Default"} (existing reference)</option>}
+                <option value={draft.environmentRef}>{environmentLabel(draft.environmentRef)} (existing reference)</option>}
               {environmentOptions.map(item =>
                 <option key={item.id} value={item.id}>
-                  {item.name} · Python {item.pythonVersion} ({item.id})
+                  {item.name} · Python {item.pythonVersion}
+                  {environmentOptions.some(other => other.id !== item.id && other.name === item.name && other.pythonVersion === item.pythonVersion)
+                    ? " (" + shortId(item.id) + ")" : ""}
                 </option>)}
             </select>
             {environments.isPending && <p className="text-xs text-muted-foreground">Loading environments...</p>}

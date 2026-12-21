@@ -116,15 +116,13 @@ export default function Scripts() {
         <CardHeader><div className="flex items-center justify-between"><CardTitle>{selected}</CardTitle><Button variant="ghost" onClick={() => setSelected(null)}>Close</Button></div></CardHeader>
         <CardContent className="space-y-4">
           {details.isPending ? <p>Loading details...</p> : details.isError ? <Alert variant="destructive"><AlertDescription>{getApiErrorMessage(details.error)}</AlertDescription></Alert> : <>
-            <p className="break-all text-sm">ID: {details.data?.scriptId}</p>
-            <p className="break-all text-sm">Storage: {details.data?.storageRef ?? "—"}</p>
             <p className="text-sm">Entry point: {details.data?.entryPoint ?? "—"}</p>
           </>}
           <h3 className="font-medium">Revision history</h3>
           {revisions.isPending ? <p>Loading revisions...</p> : revisions.isError ? <Alert variant="destructive"><AlertDescription>{getApiErrorMessage(revisions.error)}</AlertDescription></Alert> :
-            <Table><TableHeader><TableRow><TableHead>Revision</TableHead><TableHead>Checksum</TableHead></TableRow></TableHeader>
-              <TableBody>{(revisions.data ?? []).map(r => <TableRow key={r.id}><TableCell>{r.revision}</TableCell><TableCell className="max-w-xs whitespace-normal break-all font-mono text-xs">{r.checksum}</TableCell></TableRow>)}</TableBody>
-            </Table>}
+            <ul className="space-y-2 text-sm">
+              {(revisions.data ?? []).map(r => <li key={r.id}>Revision {r.revision}</li>)}
+            </ul>}
         </CardContent>
       </Card>}
     </div>

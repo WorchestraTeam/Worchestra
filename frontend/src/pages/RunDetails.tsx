@@ -7,8 +7,9 @@ import WorkflowGraph from "@/components/WorkflowGraph";
 import JobLogs from "@/components/JobLogs";
 import JobArtifacts from "@/components/JobArtifacts";
 import RunStatusBadge from "@/components/RunStatusBadge";
+import { workflowLabel } from "@/lib/display";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { formatRunTime, isActiveRun, toGraphData } from "@/lib/workflow-run";
+import { formatDuration, formatRunTime, isActiveRun, toGraphData } from "@/lib/workflow-run";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
@@ -32,6 +33,8 @@ export default function RunDetails() {
     refetchInterval: query => isActiveRun(query.state.data?.state) ? 2000 : false,
   });
   const run = query.data;
+  const workflows = api.useQuery("get", "/v1/workflows");
+  const workflow = workflows.data?.find(item => item.id === run?.workflowId);
   const jobStates = run?.jobStates ?? [];
   const selectedJob = jobStates.find(job => job.runId === selectedJobRunId && job.runId);
 
@@ -56,20 +59,20 @@ export default function RunDetails() {
       ) : run && (
         <>
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-xl font-semibold">Workflow run</h2>
+            <h2 className="text-xl font-semibold">{workflowLabel(workflow ?? { id: run.workflowId })} · Run</h2>
             <RunStatusBadge state={run.state} />
             {isActiveRun(run.state) && <span className="text-sm text-muted-foreground">Auto-refreshing every 2 seconds</span>}
           </div>
           <Card>
             <CardHeader><CardTitle>Run details</CardTitle></CardHeader>
             <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
-              <div><p className="text-muted-foreground">Run ID</p><p className="break-all font-mono">{run.id}</p></div>
               <div><p className="text-muted-foreground">Workflow</p>
-                <Link className="break-all text-primary hover:underline" to={`/workflows/${encodeURIComponent(run.workflowId)}`}>{run.workflowId}</Link>
+                <Link className="break-all text-primary hover:underline" to={`/workflows/${encodeURIComponent(run.workflowId)}`}>{workflowLabel(workflow ?? { id: run.workflowId })}</Link>
               </div>
               <div><p className="text-muted-foreground">Revision</p>{run.workflowRevision}</div>
               <div><p className="text-muted-foreground">Started</p>{formatRunTime(run.startedAt)}</div>
               <div><p className="text-muted-foreground">Finished</p>{formatRunTime(run.finishedAt)}</div>
+              <div><p className="text-muted-foreground">Duration</p>{formatDuration(run.startedAt, run.finishedAt)}</div>
             </CardContent>
           </Card>
           {run.failure && <Alert variant="destructive">
