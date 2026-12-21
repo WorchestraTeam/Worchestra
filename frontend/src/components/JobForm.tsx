@@ -54,6 +54,9 @@ export default function JobForm({ yaml, job, jobs, busy, error, onSave, onCancel
   const [draft, setDraft] = useState<JobDraft>(initial.draft);
   const [localError, setLocalError] = useState(initial.error);
   const scripts = api.useQuery("get", "/v1/scripts");
+  const environments = api.useQuery("get", "/v1/environments");
+  const environmentOptions = environments.data ?? [];
+  const hasSelectedEnvironment = environmentOptions.some(item => item.id === draft.environmentRef);
 
   function setField<K extends keyof JobDraft>(key: K, value: JobDraft[K]) {
     setDraft(previous => ({ ...previous, [key]: value }));
@@ -97,9 +100,24 @@ export default function JobForm({ yaml, job, jobs, busy, error, onSave, onCancel
               {(scripts.data ?? []).map(script => <option key={script.scriptId} value={script.name} />)}
             </datalist>
           </Label>
-          <Label className="block space-y-2">Environment (optional)
-            <Input value={draft.environmentRef} onChange={e => setField("environmentRef", e.target.value)} />
-          </Label>
+          <div className="space-y-2">
+            <Label htmlFor="job-environment">Environment</Label>
+            <select id="job-environment" className={selectClass} value={draft.environmentRef}
+              disabled={environments.isPending || environments.isError}
+              onChange={e => setField("environmentRef", e.target.value)}>
+              {!environmentOptions.some(item => item.id === "default") &&
+                <option value="default">Default</option>}
+              {!hasSelectedEnvironment && draft.environmentRef !== "default" &&
+                <option value={draft.environmentRef}>{draft.environmentRef || "Default"} (existing reference)</option>}
+              {environmentOptions.map(item =>
+                <option key={item.id} value={item.id}>
+                  {item.name} · Python {item.pythonVersion} ({item.id})
+                </option>)}
+            </select>
+            {environments.isPending && <p className="text-xs text-muted-foreground">Loading environments...</p>}
+            {environments.isError && <p className="text-xs text-destructive">Unable to load environments. <button type="button" className="underline" onClick={() => environments.refetch()}>Retry</button></p>}
+            <p className="text-xs text-muted-foreground">Create a reusable environment on the Environments page.</p>
+          </div>
           <Label className="block space-y-2">Timeout in seconds (optional)
             <Input type="number" min={1} step={1} value={draft.timeout} onChange={e => setField("timeout", e.target.value)} />
           </Label>

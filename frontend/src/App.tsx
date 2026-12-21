@@ -7,6 +7,7 @@ import WorkflowCreate from "@/pages/WorkflowCreate";
 import WorkflowDetails from "@/pages/WorkflowDetails";
 import Jobs from "@/pages/Jobs";
 import Scripts from "@/pages/Scripts";
+import Environments from "@/pages/Environments";
 import Runs from "@/pages/Runs";
 import RunDetails from "@/pages/RunDetails";
 import NotFound from "@/pages/NotFound";
@@ -34,6 +35,7 @@ export default function App() {
 
         <Route path="jobs" element={<Jobs />} />
         <Route path="scripts" element={<Scripts />} />
+        <Route path="environments" element={<Environments />} />
         <Route path="runs" element={<Runs />} />
         <Route path="runs/:runId" element={<RunDetails />} />
 

@@ -25,6 +25,10 @@ const pageInfo: Record<
     title: "Scripts",
     description: "Manage Python scripts.",
   },
+  environments: {
+    title: "Environments",
+    description: "Manage Python execution environments.",
+  },
   runs: {
     title: "Runs",
     description: "Monitor workflow execution.",

@@ -2,6 +2,7 @@ import {
   Workflow,
   ListTodo,
   FileCode,
+  Layers,
   History,
 } from "lucide-react";
 
@@ -22,6 +23,7 @@ const navigation = [
   { title: "Workflows", path: "/workflows", icon: Workflow },
   { title: "Jobs", path: "/jobs", icon: ListTodo },
   { title: "Scripts", path: "/scripts", icon: FileCode },
+  { title: "Environments", path: "/environments", icon: Layers },
   { title: "Runs", path: "/runs", icon: History },
 ];
 

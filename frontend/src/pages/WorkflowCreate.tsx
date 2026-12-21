@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 
 import { api } from "@/api/client";
-import { WORKFLOW_EXAMPLE } from "@/lib/workflow-example";
+import { loadWorkflowExample } from "@/lib/workflow-example";
 import { getApiErrorMessage } from "@/lib/api-error";
 
 import { Button } from "@/components/ui/button";
@@ -41,6 +41,8 @@ export default function WorkflowCreate() {
   const [yamlText, setYamlText] = useState("");
 
   const [fileError, setFileError] = useState("");
+  const [exampleNote, setExampleNote] = useState("");
+  const environments = api.useQuery("get", "/v1/environments");
   const [isReadingFile, setIsReadingFile] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -78,8 +80,14 @@ export default function WorkflowCreate() {
   }
 
   function loadExample() {
-    setName("Example workflow");
-    setYamlText(WORKFLOW_EXAMPLE);
+    const matches = (environments.data ?? []).filter(item => item.name === "analytics");
+    const analytics = matches.length === 1 ? matches[0] : undefined;
+    const example = loadWorkflowExample(analytics?.id ?? "default");
+    setName(example.name);
+    setYamlText(example.yaml);
+    setExampleNote(analytics
+      ? "The example uses the registered analytics environment for total and count."
+      : "The example uses the default environment. Choose another environment in Edit job if needed.");
     setFileError("");
     createWorkflow.reset();
   }
@@ -124,6 +132,7 @@ export default function WorkflowCreate() {
       }
 
       setYamlText(content);
+      setExampleNote("");
 
       if (!name.trim()) {
         setName(
@@ -221,7 +230,7 @@ export default function WorkflowCreate() {
                     variant="outline"
                     size="sm"
                     onClick={loadExample}
-                    disabled={isBusy}
+                    disabled={isBusy || environments.isPending}
                   >
                     Load example
                   </Button>
@@ -232,15 +241,23 @@ export default function WorkflowCreate() {
                 id="workflow-yaml"
                 placeholder="Enter your YAML configuration..."
                 value={yamlText}
-                onChange={(event) =>
-                  setYamlText(event.target.value)
-                }
+                onChange={(event) => {
+                  setYamlText(event.target.value);
+                  setExampleNote("");
+                }}
                 className="min-h-96 font-mono text-sm"
                 spellCheck={false}
                 required
                 maxLength={200_000}
                 disabled={isBusy}
               />
+
+              {exampleNote && (
+                <div className="space-y-1 text-sm text-muted-foreground">
+                  <p>{exampleNote}</p>
+                  <p>Before running, upload prepare.py, total.py, count.py and report.py from examples/reports on the Scripts page.</p>
+                </div>
+              )}
 
               {fileError && (
                 <Alert variant="destructive">

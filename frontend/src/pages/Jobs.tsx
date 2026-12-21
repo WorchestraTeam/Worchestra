@@ -17,6 +17,8 @@ export default function Jobs() {
   const { data, isPending, isError, error, isFetching, refetch } =
     api.useQuery("get", "/v1/workflows");
 
+  const environments = api.useQuery("get", "/v1/environments");
+
   const jobs = (data ?? []).flatMap(workflow =>
     (workflow.definition?.jobs ?? []).map((job, index) => ({
       job,
@@ -108,7 +110,7 @@ export default function Jobs() {
                     </Link>
                   </TableCell>
                   <TableCell>{job.scriptName}</TableCell>
-                  <TableCell>{job.environmentRef ?? "—"}</TableCell>
+                  <TableCell>{environments.data?.find(item => item.id === job.environmentRef)?.name ?? job.environmentRef ?? "Default"}</TableCell>
                   <TableCell>{job.timeoutSeconds === undefined ? "—" : `${job.timeoutSeconds} s`}</TableCell>
                   <TableCell>
                     {jobs.filter(item => item.job.id === job.id).length > 1 ? (

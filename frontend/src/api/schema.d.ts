@@ -4,6 +4,28 @@
  */
 
 export interface paths {
+    "/v1/environments": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: operations["listEnvironments"];
+        post: operations["createEnvironment"];
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/environments/{environmentId}": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: operations["getEnvironment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/workflows": {
         parameters: {
             query?: never;
@@ -285,6 +307,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        EnvironmentCreateRequest: {
+            name: string;
+            pythonVersion: string;
+            requirements: string[];
+        };
+        ExecutionEnvironment: {
+            id: string;
+            name: string;
+            pythonVersion: string;
+            requirements: string[];
+            createdAt?: string;
+        };
         /** Artifact */
         Artifact: {
             /**
@@ -957,6 +991,45 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listEnvironments: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": components["schemas"]["ExecutionEnvironment"][] };
+            };
+        };
+    };
+    createEnvironment: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnvironmentCreateRequest"];
+                "application/yaml": components["schemas"]["EnvironmentCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": components["schemas"]["ExecutionEnvironment"] };
+            };
+        };
+    };
+    getEnvironment: {
+        parameters: { query?: never; header?: never; path: { environmentId: string }; cookie?: never };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": components["schemas"]["ExecutionEnvironment"] };
+            };
+            422: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": components["schemas"]["HTTPValidationError"] };
+            };
+        };
+    };
     listWorkflows: {
         parameters: {
             query?: never;

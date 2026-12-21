@@ -107,6 +107,8 @@ function WorkflowContent({ workflow }: { workflow: Workflow }) {
   const [saved, setSaved] = useState(false);
   const [jobEditor, setJobEditor] = useState<{ job?: Job } | null>(null);
 
+  const environments = api.useQuery("get", "/v1/environments");
+
   const dagParams = { params: { path: { workflowId: workflow.id } } };
   const hasDag = workflow.dagStatus === "valid" || workflow.dagStatus === "invalid";
   const dagQuery = api.useQuery("get", DAG_PATH, dagParams, {
@@ -340,7 +342,7 @@ function WorkflowContent({ workflow }: { workflow: Workflow }) {
                 </Button>
               </div>
               <p className="text-sm">Script: {job.scriptName}</p>
-              {job.environmentRef && <p className="text-sm">Environment: {job.environmentRef}</p>}
+              <p className="text-sm">Environment: {environments.data?.find(item => item.id === job.environmentRef)?.name ?? job.environmentRef ?? "Default"}</p>
               {job.timeoutSeconds !== undefined && <p className="text-sm">Timeout: {job.timeoutSeconds} s</p>}
               <p className="text-sm">Inputs: {job.inputs?.map(input => input.name).join(", ") || "—"}</p>
               <p className="text-sm">Outputs: {job.outputs?.map(output => output.name).join(", ") || "—"}</p>

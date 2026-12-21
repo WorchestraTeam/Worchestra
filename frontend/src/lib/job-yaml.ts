@@ -34,7 +34,7 @@ export function makeJobDraft(job?: Job): JobDraft {
   return {
     id: job?.id ?? "",
     scriptName: job?.scriptName ?? "",
-    environmentRef: job?.environmentRef ?? "",
+    environmentRef: job?.environmentRef ?? "default",
     timeout: job?.timeoutSeconds?.toString() ?? "",
     inputs: (job?.inputs ?? []).map(port => ({
       originalName: port.name,
@@ -122,7 +122,13 @@ export function updateJobYaml(yaml: string, draft: JobDraft, originalId?: string
     else job.set(key, value);
   }
   setField("src", "scriptName", draft.scriptName.trim());
-  setField("virtualenv", "environmentRef", draft.environmentRef.trim());
+  // Preserve a legacy virtualenv reference while editing unrelated fields.
+  // New or changed references use the managed environment ID.
+  if (!originalDraft || draft.environmentRef !== originalDraft.environmentRef) {
+    job.delete("virtualenv");
+    if (draft.environmentRef.trim()) job.set("environmentRef", draft.environmentRef.trim());
+    else job.delete("environmentRef");
+  }
   setField("timeout", "timeoutSeconds", timeout);
 
   function writePorts(field: "inputs" | "outputs", ports: (InputDraft | PortDraft)[]) {
